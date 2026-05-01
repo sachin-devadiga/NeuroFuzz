@@ -6,3 +6,5 @@ python-multipart
 docker
 openai
 httpx
+motor
+python-dotenv

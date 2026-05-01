@@ -2,6 +2,7 @@ import asyncio
 import random
 import time
 from datetime import datetime
+from db_manager import db
 
 
 # Scripted sequence of healthcare-specific fuzzing events
@@ -211,11 +212,31 @@ class FuzzEngine:
         self._add_log("[INFO] NEURO-FUZZ: Session halted. NeuroFuzz AI ready for deep scan.")
 
     def _add_log(self, msg):
-        timestamp = datetime.now().strftime("%H:%M:%S")
-        log_entry = f"[{timestamp}] {msg}"
+        timestamp_str = datetime.now().strftime("%H:%M:%S")
+        log_entry = f"[{timestamp_str}] {msg}"
         self.logs.append(log_entry)
+        
+        # Async persist critical findings to MongoDB
+        if "CRITICAL" in msg or "WARNING" in msg:
+            asyncio.create_task(self._persist_to_db(msg))
+
         if len(self.logs) > 100:
             self.logs.pop(0)
+
+    async def _persist_to_db(self, msg):
+        """Helper to save security events to MongoDB vulnerability_logs."""
+        try:
+            entry = {
+                "event_id": f"EVT-{random.randint(1000, 9999)}",
+                "type": "Crash" if "CRITICAL" in msg else "Anomaly",
+                "severity": "Critical" if "CRITICAL" in msg else "High",
+                "source": "NeuroFuzz Engine",
+                "raw_payload": msg,
+                "timestamp": datetime.now()
+            }
+            await db.vulnerability_logs.insert_one(entry)
+        except Exception as e:
+            print(f"Failed to persist log to DB: {e}")
 
     def get_status(self):
         return {

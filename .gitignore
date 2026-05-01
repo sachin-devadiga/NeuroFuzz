@@ -1,12 +1,11 @@
 # Python
-api/venv/
-api/__pycache__/
-api/*.pyc
 __pycache__/
 *.pyc
 *.pyo
 *.pyd
 .Python
+api/venv/
+venv/
 *.egg-info/
 dist/
 build/
@@ -15,18 +14,22 @@ build/
 client/node_modules/
 client/dist/
 client/.vite/
+node_modules/
+dist/
+.eslintcache
 
 # Env files
 .env
+api/.env
 .env.local
 .env.*.local
 
-# OS
-.DS_Store
-Thumbs.db
-
-# IDE
+# IDEs
 .vscode/
 .idea/
 *.suo
 *.user
+
+# OS
+.DS_Store
+Thumbs.db
