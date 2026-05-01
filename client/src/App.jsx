@@ -148,7 +148,15 @@ export default function App() {
     ws.current?.send(JSON.stringify({ action: running ? 'stop' : 'start' }));
     setRunning(!running);
   };
-
+  const runAIAnalysis = async () => {
+    try {
+      const r = await fetch('http://127.0.0.1:8000/api/analyze');
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      setAiReport(await r.json());
+    } catch (e) {
+      console.error('AI analysis failed:', e);
+    }
+  };
 
   const runFullSweep = async () => {
     try {
