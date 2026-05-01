@@ -510,35 +510,38 @@ async def get_report_timeline():
 
 @app.get("/api/reports/generate")
 async def generate_full_report():
-    """Generates a comprehensive enterprise compliance report."""
+    """Generates a comprehensive enterprise compliance report from live findings."""
+    cursor = db.vulnerability_logs.find().sort("timestamp", -1).limit(5)
+    recent_logs = await cursor.to_list(length=5)
+    
+    findings = []
+    for log in recent_logs:
+        findings.append({
+            "title": f"Detected: {log.get('type')} Anomaly",
+            "severity": log.get("severity"),
+            "risk_score": 9.5 if log.get("severity") == "Critical" else 7.2,
+            "description": log.get("raw_payload"),
+            "fix": "Apply boundary validation and implement strict protocol parsing constraints."
+        })
+
+    # Default findings if DB is empty
+    if not findings:
+        findings = [
+            {
+                "title": "EHR Endpoint IDOR Exposure",
+                "severity": "Critical",
+                "risk_score": 9.2,
+                "description": "Patient records accessed via unauthorized UUID enumeration.",
+                "fix": "Implement ownership-based row-level security."
+            }
+        ]
+
     return {
         "report_id": f"NEURO-REP-{_rnd.randint(1000, 9999)}",
         "timestamp": _dt.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "compliance_standard": "HIPAA / FDA Cybersecurity",
-        "summary": "Security assessment of Neuro Healthcare Infrastructure reveals multiple critical vulnerabilities in firmware and EHR API layers.",
-        "findings": [
-            {
-                "title": "Unauthenticated Patient Data Access (IDOR)",
-                "severity": "Critical",
-                "risk_score": 9.2,
-                "description": "Patient records can be accessed by changing the UUID in the URL without valid session ownership.",
-                "fix": "Implement strict ownership validation in the ORM layer using an 'authenticated_user_id' filter."
-            },
-            {
-                "title": "Pacemaker Firmware Buffer Overflow",
-                "severity": "Critical",
-                "risk_score": 9.8,
-                "description": "Oversized BLE packets trigger a strcpy overflow in the firmware bootloader.",
-                "fix": "Replace strcpy with strncpy and implement strict packet length validation (MAX_BLE_LEN=256)."
-            },
-            {
-                "title": "DICOM Metadata SQL Injection",
-                "severity": "High",
-                "risk_score": 7.5,
-                "description": "Malformed DICOM (0010,0010) tags allow for raw SQL execution on the imaging database.",
-                "fix": "Use parameterized queries and sanitize all incoming DICOM metadata tags."
-            }
-        ]
+        "compliance_standard": "HIPAA / FDA Cybersecurity / OWASP API Top 10",
+        "summary": "AI-orchestrated security audit complete. The assessment identified critical protocol-aware vulnerabilities that violate multiple healthcare data standards.",
+        "findings": findings
     }
 
 

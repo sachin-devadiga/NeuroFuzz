@@ -31,45 +31,78 @@ const C = {
 
 // ── Helper Components ──────────────────────────────────────────
 const Badge = ({ children, color = 'champagne' }) => {
-  const styles = {
-    champagne: { bg: 'rgba(247,231,206,0.1)', text: C.champagne, border: 'rgba(247,231,206,0.2)' },
-    warning: { bg: 'rgba(212,160,23,0.1)', text: C.warning, border: 'rgba(212,160,23,0.2)' },
-    danger: { bg: 'rgba(192,57,43,0.1)', text: C.danger, border: 'rgba(192,57,43,0.2)' },
-    forest: { bg: 'rgba(61,122,83,0.1)', text: C.forestBright, border: 'rgba(61,122,83,0.2)' },
+  const colors = {
+    champagne: 'bg-[#f7e7ce]/10 text-[#f7e7ce] border-[#f7e7ce]/30',
+    forest: 'bg-[#3d7a53]/15 text-[#4e9e6a] border-[#3d7a53]/40',
+    danger: 'bg-red-900/20 text-red-400 border-red-700/40',
+    warning: 'bg-yellow-900/20 text-yellow-400 border-yellow-700/40',
   };
-  const s = styles[color] || styles.champagne;
   return (
-    <span className="px-2 py-0.5 rounded text-[10px] font-bold border uppercase tracking-wider"
-      style={{ background: s.bg, color: s.text, borderColor: s.border }}>
+    <span className={`text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded border ${colors[color]}`}>
       {children}
     </span>
   );
 };
 
+const StatCard = ({ icon: Icon, label, value, accent = false, delay = 0 }) => (
+  <motion.div
+    initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay }}
+    className="glass-panel forest-border p-4 flex flex-col gap-2 relative overflow-hidden group"
+  >
+    <div className="flex justify-between items-start">
+      <div style={{ background: accent ? 'rgba(247,231,206,0.1)' : 'rgba(61,122,83,0.1)', color: accent ? C.champagne : C.forestBright }}
+        className="p-2 rounded-lg">
+        <Icon size={18} />
+      </div>
+      <span className="text-[9px] text-white/20 font-mono">LIVE</span>
+    </div>
+    <div>
+      <div className="text-[10px] text-white/40 uppercase tracking-wider mb-1">{label}</div>
+      <div style={{ color: accent ? C.champagne : 'white' }} className="text-2xl font-mono font-bold">{value}</div>
+    </div>
+    <div className="absolute bottom-0 left-0 h-[2px] w-0 group-hover:w-full transition-all duration-500"
+      style={{ background: `linear-gradient(90deg, ${C.forest}, ${C.champagne})` }} />
+  </motion.div>
+);
+
 const SidebarItem = ({ icon: Icon, label, active, onClick }) => (
-  <button onClick={onClick} className={`w-full flex items-center gap-3 px-6 py-3.5 transition-all relative group
-    ${active ? 'text-white' : 'text-white/40 hover:text-white/70'}`}>
-    {active && <motion.div layoutId="activeNav" className="absolute left-0 w-1 h-full bg-forestBright" style={{ background: C.forestBright }} />}
-    <Icon size={18} className={active ? 'text-forestBright' : 'group-hover:text-white/60'} style={active ? { color: C.forestBright } : {}} />
-    <span className="text-sm font-medium tracking-tight">{label}</span>
-  </button>
+  <div onClick={onClick}
+    className="flex items-center gap-3 px-4 py-3 cursor-pointer transition-all duration-200"
+    style={{
+      background: active ? 'rgba(247,231,206,0.06)' : 'transparent',
+      color: active ? C.champagne : 'rgba(255,255,255,0.4)',
+      borderRight: active ? `2px solid ${C.champagne}` : '2px solid transparent',
+    }}>
+    <Icon size={18} />
+    <span className="text-sm font-medium">{label}</span>
+    {active && <ChevronRight size={13} className="ml-auto" style={{ color: C.champagneDim }} />}
+  </div>
 );
 
 const SeverityBadge = ({ s }) => {
-  const col = s === 'Critical' ? 'danger' : s === 'High' ? 'warning' : 'champagne';
-  return <Badge color={col}>{s}</Badge>;
+  const m = { Critical: 'danger', High: 'danger', Medium: 'warning', Low: 'forest' };
+  return <Badge color={m[s] || 'champagne'}>{s}</Badge>;
+};
+
+const heatColor = (score) => {
+  if (score >= 80) return `linear-gradient(90deg, ${C.danger}, #e74c3c)`;
+  if (score >= 55) return `linear-gradient(90deg, ${C.warning}, #f39c12)`;
+  if (score >= 30) return `linear-gradient(90deg, ${C.forestBright}, #27ae60)`;
+  return `linear-gradient(90deg, #2c3e50, #3d7a53)`;
 };
 
 // ── Main App ───────────────────────────────────────────────────
 export default function App() {
   const [activeModule, setActiveModule] = useState('Dashboard');
+  const activeModuleRef = useRef('Dashboard');
+  useEffect(() => { activeModuleRef.current = activeModule; }, [activeModule]);
   const [aiReport, setAiReport] = useState(null);
   const [allReports, setAllReports] = useState([]);
   const [latestCrash, setLatestCrash] = useState({});
   const [targetUrl, setTargetUrl] = useState('');
   const [theme, setTheme] = useState('dark');
   const [running, setRunning] = useState(false);
-  const [stats, setStats] = useState({ executions: 0, paths: 0, crashes: 0, crashes_unique: 0, stability: 98.4, coverage: 0 });
+  const [stats, setStats] = useState({ execs_per_sec: 0, paths_total: 0, crashes_unique: 0, hangs_unique: 0, stability: 98.4, coverage: 0 });
   const [iotStats, setIotStats] = useState({ cpu: 0, mem: 0, crashes: 0 });
   const [loadingIot, setLoadingIot] = useState(false);
   const [iotFw, setIotFw] = useState(null);
@@ -103,6 +136,22 @@ export default function App() {
           setStats(msg.stats);
           if (msg.log) setLogs(p => [...p.slice(-79), msg.log]);
           if (msg.latest_crash) setLatestCrash(msg.latest_crash);
+          
+          // --- Intelligent Workflow Orchestration ---
+          if (msg.workflow_phase) {
+            const phaseMap = {
+              'RAPID_FUZZING': 'Dashboard',
+              'PROTOCOL_ANALYSIS': 'DICOM',
+              'API_DEFENSE': 'EHR',
+              'AI_ANALYSIS': 'Intelligence',
+              'COMPLETED': 'Compliance'
+            };
+            const targetModule = phaseMap[msg.workflow_phase];
+            if (targetModule && activeModuleRef.current !== targetModule) {
+              setActiveModule(targetModule);
+            }
+          }
+
           setChartData(p => [...p.slice(-19), { t: new Date().toLocaleTimeString('en',{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'}), v: msg.stats.execs_per_sec }]);
         }
       };
@@ -186,6 +235,13 @@ export default function App() {
 
   const triggerUpload = () => fileInputRef.current?.click();
 
+  const logColor = (log) => {
+    if (log.includes('[CRITICAL]')) return C.danger;
+    if (log.includes('[WARNING]')) return C.warning;
+    if (log.includes('IDOR') || log.includes('CRASH')) return C.danger;
+    return 'rgba(247,231,206,0.6)';
+  };
+
   const riskColor = (r) => r === 'Critical' ? C.danger : r === 'High' ? C.warning : C.champagneDim;
 
   // ── Dashboard Sub-component ──
@@ -193,40 +249,28 @@ export default function App() {
     <div className="space-y-6">
       <div className="flex items-end justify-between">
         <div>
-          <h2 className="text-3xl font-bold tracking-tight" style={{ color: C.champagne }}>Healthcare <span style={{ color: C.forestBright }}>Command</span></h2>
-          <p className="text-sm text-white/30 mt-1 uppercase tracking-widest">Global Security Telemetry & Fuzzing Orchestration</p>
+          <h2 className="text-2xl font-bold" style={{ color: C.champagne }}>Healthcare Command Center</h2>
+          <p className="text-sm text-white/40 mt-1">Real-time medical system fuzzing telemetry</p>
         </div>
-        <div className="flex gap-4">
-          <div className="text-right">
-            <p className="text-[10px] text-white/30 uppercase font-bold tracking-widest">Active Threads</p>
-            <p className="text-xl font-mono font-bold" style={{ color: C.champagne }}>64 / 128</p>
-          </div>
-          <div className="text-right">
-            <p className="text-[10px] text-white/30 uppercase font-bold tracking-widest">AFL++ Instance</p>
-            <p className="text-xl font-mono font-bold" style={{ color: C.forestBright }}>AF-V4.2c</p>
-          </div>
-        </div>
+        {stats.crashes_unique > 0 && (
+          <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }}
+            className="flex items-center gap-2 px-4 py-2 rounded-lg border"
+            style={{ background: 'rgba(192,57,43,0.15)', borderColor: 'rgba(192,57,43,0.4)', color: '#e74c3c' }}>
+            <AlertTriangle size={16} />
+            <span className="text-sm font-bold">{stats.crashes_unique} Vulnerabilities Found</span>
+          </motion.div>
+        )}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {[
-          { label: 'Executions', val: stats.executions.toLocaleString(), sub: 'Total Rounds', ic: Zap, col: C.champagne },
-          { label: 'Unique Paths', val: stats.paths.toLocaleString(), sub: 'Code Coverage', ic: Activity, col: C.forestBright },
-          { label: 'Crashes', val: stats.crashes_unique, sub: 'Unique Faults', ic: AlertTriangle, col: C.danger },
-          { label: 'Stability', val: `${stats.stability}%`, sub: 'Target Health', ic: Shield, col: C.champagneDim }
-        ].map(s => (
-          <div key={s.label} className="glass-panel p-5 forest-border hover:border-white/20 transition-all">
-            <div className="flex items-center justify-between mb-2">
-              <s.ic size={18} style={{ color: s.col }} />
-              <p className="text-[10px] font-bold uppercase tracking-widest text-white/20">{s.label}</p>
-            </div>
-            <p className="text-2xl font-mono font-black" style={{ color: s.col }}>{s.val}</p>
-            <p className="text-[10px] text-white/30 mt-1 uppercase">{s.sub}</p>
-          </div>
-        ))}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard icon={Zap} label="Executions / sec" value={stats.execs_per_sec.toLocaleString()} accent delay={0.05} />
+        <StatCard icon={Activity} label="Paths Explored" value={stats.paths_total} delay={0.1} />
+        <StatCard icon={AlertTriangle} label="Unique Crashes" value={stats.crashes_unique} accent={stats.crashes_unique > 0} delay={0.15} />
+        <StatCard icon={HardDrive} label="Coverage" value={`${stats.coverage?.toFixed(1)}%`} delay={0.2} />
       </div>
-      
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Chart */}
         <div className="lg:col-span-2 glass-panel forest-border p-5">
           <div className="flex items-center gap-2 mb-4">
             <BarChart3 size={15} style={{ color: C.champagne }} />
@@ -242,137 +286,73 @@ export default function App() {
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" vertical={false} />
-                <XAxis dataKey="t" stroke="rgba(255,255,255,0.4)" fontSize={10} tickLine={false} axisLine={true} />
-                <YAxis stroke="rgba(255,255,255,0.4)" fontSize={10} tickLine={false} axisLine={true} />
+                <XAxis dataKey="t" stroke="rgba(255,255,255,0.4)" fontSize={10} tickLine={false} axisLine={true} label={{ value: 'Time', position: 'insideBottom', offset: -5, fill: 'rgba(255,255,255,0.6)', fontSize: 10 }} />
+                <YAxis stroke="rgba(255,255,255,0.4)" fontSize={10} tickLine={false} axisLine={true} label={{ value: 'Executions / sec', angle: -90, position: 'insideLeft', fill: 'rgba(255,255,255,0.6)', fontSize: 10 }} />
                 <Tooltip contentStyle={{ background: '#111a14', border: '1px solid rgba(247,231,206,0.15)', fontSize: 11, color: C.champagne }} />
                 <Area type="monotone" dataKey="v" stroke={C.champagne} strokeWidth={1.5} fill="url(#grad)" />
               </AreaChart>
             </ResponsiveContainer>
           </div>
         </div>
-        <div className="glass-panel forest-border p-6 h-80 overflow-y-auto">
-          <h3 className="text-xs font-bold uppercase tracking-[0.2em] text-white/40 mb-4">Discovery Feed</h3>
-          <div className="space-y-4">
-            {logs.slice(-5).map((log, i) => (
-              <div key={i} className="flex gap-3 items-start">
-                <div className="w-1 h-8 rounded" style={{ background: C.forestBright }} />
-                <div>
-                  <p className="text-[11px] font-mono text-white/70">{log}</p>
-                </div>
+
+        {/* Resource panel */}
+        <div className="glass-panel forest-border p-5 space-y-5">
+          <div className="flex items-center gap-2">
+            <Cpu size={15} style={{ color: C.forestBright }} />
+            <span className="text-xs font-bold uppercase tracking-widest text-white/50">System Resources</span>
+          </div>
+          {[
+            { label: 'CPU Usage', value: stats.cpu_usage, unit: '%', color: C.champagne },
+            { label: 'Memory Heap', value: stats.mem_usage, unit: 'MB', color: C.forestBright },
+            { label: 'Stability', value: stats.stability, unit: '%', color: C.champagneDim },
+          ].map(({ label, value, unit, color }) => (
+            <div key={label} className="space-y-1">
+              <div className="flex justify-between text-xs">
+                <span className="text-white/40">{label}</span>
+                <span className="font-mono" style={{ color }}>{value}{unit}</span>
               </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-
-  const ReportCard = ({ report }) => (
-    <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
-      <div className="glass-panel forest-border p-5">
-        <div className="flex items-start justify-between flex-wrap gap-3 mb-4">
-          <div>
-            <span className="text-[10px] font-mono text-white/30">{report.id} • {report.timestamp}</span>
-            <h3 className="text-xl font-bold mt-1" style={{ color: C.champagne }}>{report.type}</h3>
-            <p className="text-xs text-white/40 mt-1 font-mono">{report.cwe} — Target: {report.target}</p>
-          </div>
-          <div className="flex gap-2 flex-wrap">
-            <SeverityBadge s={report.severity} />
-            <Badge color="warning">Exploitability: {report.exploitability}</Badge>
-          </div>
-        </div>
-        <div className="p-4 rounded-lg" style={{ background: 'rgba(0,0,0,0.3)', borderLeft: `3px solid ${C.champagne}` }}>
-          <p className="text-[10px] text-white/40 uppercase mb-1.5">Root Cause</p>
-          <p className="text-sm leading-relaxed text-white/80">{report.root_cause}</p>
-        </div>
-      </div>
-      <div className="glass-panel forest-border p-5">
-        <div className="flex items-center gap-2 mb-3">
-          <Code2 size={15} style={{ color: C.danger }} />
-          <span className="text-xs font-bold uppercase tracking-widest" style={{ color: C.danger }}>Exploitation Payload</span>
-        </div>
-        <p className="text-sm text-white/60 mb-3">{report.exploitation_explanation}</p>
-        <div className="p-4 rounded-lg font-mono text-xs overflow-x-auto" style={{ background: '#060a07', border: '1px solid rgba(192,57,43,0.3)', color: '#e8a598', lineHeight: 1.7 }}>
-          <pre className="whitespace-pre-wrap">{report.exploitation_payload}</pre>
-        </div>
-      </div>
-    </motion.div>
-  );
-
-  const AIAnalysis = () => (
-    <div className="space-y-6">
-      <div className="flex items-end justify-between flex-wrap gap-4">
-        <div>
-          <h2 className="text-2xl font-bold" style={{ color: C.champagne }}>NeuroFuzz <span style={{ color: C.forestBright }}>AI Analyzer</span></h2>
-          <p className="text-sm text-white/40 mt-1">Neural classification of medical software vulnerabilities</p>
-        </div>
-        <div className="flex gap-3">
-          <button onClick={runAIAnalysis} className="px-5 py-2.5 rounded-lg text-sm font-bold transition-all" style={{ background: 'rgba(247,231,206,0.1)', color: C.champagne, border: `1px solid rgba(247,231,206,0.3)` }}>Analyze Latest Crash</button>
-          <button onClick={runFullSweep} className="px-5 py-2.5 rounded-lg text-sm font-bold transition-all champagne-glow-btn">Full AI Sweep</button>
-        </div>
-      </div>
-      {aiReport && !allReports.length && <ReportCard report={aiReport} />}
-      {allReports.length > 0 && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="space-y-2">
-            {allReports.map((r, i) => (
-              <div key={i} onClick={() => setSelectedReport(r)} className="glass-panel forest-border p-3 cursor-pointer transition-all" style={{ borderColor: selectedReport?.id === r.id ? C.champagne : undefined }}>
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-mono" style={{ color: C.champagneDim }}>{r.id}</span>
-                  <SeverityBadge s={r.severity} />
-                </div>
-                <p className="text-sm font-semibold text-white/80">{r.type}</p>
-              </div>
-            ))}
-          </div>
-          <div className="lg:col-span-2">
-            {selectedReport && <ReportCard report={selectedReport} />}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-
-  const IoTFirmware = () => (
-    <div className="space-y-6">
-      <div className="flex items-end justify-between">
-        <div>
-          <h2 className="text-3xl font-bold tracking-tight" style={{ color: C.champagne }}>Medical IoT <span style={{ color: C.forestBright }}>Firmware Analyzer</span></h2>
-          <p className="text-sm text-white/30 mt-1 uppercase tracking-widest">Static analysis and live fuzzing for embedded medical devices</p>
-        </div>
-      </div>
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 space-y-6">
-          <div className="glass-panel forest-border p-6">
-            <div className="flex gap-4 mb-6">
-              {['Pacemaker v3.2.1', 'Insulin Pump v2.0'].map((p, i) => (
-                <button key={i} onClick={() => setIotFileIdx(i)} className={`flex-1 py-3 px-4 rounded-xl border-2 transition-all font-bold text-sm ${iotFileIdx === i ? 'border-champagne bg-champagne/10 text-champagne' : 'border-white/5 bg-white/5 text-white/30 hover:border-white/10'}`}>{p}</button>
-              ))}
-            </div>
-            <input type="file" ref={fileInputRef} className="hidden" onChange={uploadFirmware} accept=".bin,.hex,.elf,.img" />
-            <button type="button" onClick={triggerUpload} disabled={loadingIot} className="w-full border-2 border-dashed rounded-xl p-6 text-center transition-all cursor-pointer hover:border-champagne/40" style={{ borderColor: 'rgba(247,231,206,0.15)', background: 'rgba(247,231,206,0.02)' }}>
-              {loadingIot ? <RefreshCw size={28} className="mx-auto mb-2 animate-spin" style={{ color: C.champagne }} /> : <Upload size={28} className="mx-auto mb-2" style={{ color: 'rgba(247,231,206,0.3)' }} />}
-              <p className="text-sm font-semibold" style={{ color: C.champagneDim }}>{loadingIot ? 'Analyzing Binary...' : 'Click to Load Firmware'}</p>
-            </button>
-          </div>
-          {iotFw && (
-            <div className="glass-panel forest-border p-5">
-              <h3 className="text-xs font-bold uppercase mb-4 text-white/50">Risky Functions Detected</h3>
-              <div className="space-y-2">
-                {iotFw.risky_functions.map((fn, i) => (
-                  <div key={i} className="flex items-start gap-3 p-3 rounded-lg" style={{ background: 'rgba(0,0,0,0.25)' }}>
-                    <span className="font-mono font-bold text-sm" style={{ color: riskColor(fn.risk), minWidth: 80 }}>{fn.name}()</span>
-                    <Badge color={fn.risk === 'Critical' ? 'danger' : 'warning'}>{fn.risk}</Badge>
-                    <span className="text-xs text-white/50">{fn.detail}</span>
-                  </div>
-                ))}
+              <div className="h-1 w-full rounded-full" style={{ background: 'rgba(255,255,255,0.05)' }}>
+                <motion.div className="h-full rounded-full" style={{ background: color }}
+                  animate={{ width: `${Math.min(100, value)}%` }} transition={{ type: 'spring' }} />
               </div>
             </div>
-          )}
+          ))}
+          <div className="pt-3 border-t border-white/5 text-[10px] space-y-1">
+            <div className="flex items-center gap-2 text-white/40">
+              <div className="w-1.5 h-1.5 rounded-full" style={{ background: running ? C.forestBright : 'rgba(255,255,255,0.2)', animation: running ? 'pulse 1.5s infinite' : 'none' }} />
+              <span>QEMU Target: pacemaker-7721</span>
+            </div>
+            <div className="text-white/30">EHR API: 127.0.0.1:8000</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Terminal */}
+      <div className="glass-panel forest-border overflow-hidden">
+        <div className="flex items-center gap-2 px-4 py-2.5 border-b border-white/5" style={{ background: 'rgba(0,0,0,0.3)' }}>
+          <Terminal size={13} style={{ color: C.champagne }} />
+          <span className="text-[10px] font-mono uppercase tracking-widest text-white/40">Live Execution Stream</span>
+          <div className="ml-auto flex gap-1.5">
+            {['#c0392b40','#d4a01740','#3d7a5340'].map((c,i) => <div key={i} className="w-2 h-2 rounded-full" style={{ background: c }} />)}
+          </div>
+        </div>
+        <div className="h-56 p-3 font-mono text-[11px] overflow-y-auto terminal-scrollbar" style={{ background: 'rgba(0,0,0,0.5)' }}>
+          {logs.map((log, i) => {
+            const parts = log.match(/^(\[\d{2}:\d{2}:\d{2}\])\s(.*)$/);
+            return (
+              <div key={i} className="mb-1 flex gap-3">
+                <span className="text-white/20 shrink-0">{parts?.[1] ?? ''}</span>
+                <span style={{ color: logColor(log) }}>{parts?.[2] ?? log}</span>
+              </div>
+            );
+          })}
+          <div ref={termRef} />
         </div>
       </div>
     </div>
   );
+
+
 
   return (
     <div className="flex h-screen font-sans overflow-hidden" style={{ background: '#0b0f0c', color: '#fdf3e4' }}>
@@ -397,12 +377,7 @@ export default function App() {
             <SidebarItem key={id} icon={icon} label={label} active={activeModule === id} onClick={() => setActiveModule(id)} />
           ))}
         </nav>
-        <div className="p-4 border-t" style={{ borderColor: 'rgba(247,231,206,0.06)' }}>
-          <div className="flex items-center gap-3 p-3 rounded-lg" style={{ background: 'rgba(247,231,206,0.04)' }}>
-            <div className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold" style={{ background: `linear-gradient(135deg, ${C.forest}, ${C.champagneDim})`, color: '#0b0f0c' }}>AD</div>
-            <div><p className="text-sm font-semibold" style={{ color: C.champagne }}>Admin User</p><p className="text-[10px] text-white/30">Security Analyst</p></div>
-          </div>
-        </div>
+
       </aside>
 
       <main className="flex-1 flex flex-col overflow-hidden">
@@ -429,7 +404,7 @@ export default function App() {
               {activeModule === 'Dashboard' && <Dashboard />}
               {activeModule === 'DICOM' && <DicomModule />}
               {activeModule === 'EHR' && <EhrModule />}
-              {activeModule === 'AI' && <AIAnalysis />}
+              {activeModule === 'AI' && <NeuroFuzzModule />}
               {activeModule === 'Remediation' && <AiRemediationModule />}
               {activeModule === 'Intelligence' && <IntelligenceModule />}
               {activeModule === 'Compliance' && <ComplianceModule />}

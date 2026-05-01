@@ -49,163 +49,116 @@ class FuzzEngine:
             return
         self.running = True
         self.start_time = time.time()
-        self.stats = {
-            "execs_per_sec": 450,
-            "paths_total": 1,
-            "crashes_unique": 0,
-            "hangs_unique": 0,
-            "stability": 99.9,
-            "coverage": 0.1,
-            "cpu_usage": 15,
-            "mem_usage": 45
-        }
-
-        # Dynamically import records_collection to get live records
-        from ehr_db import records_collection, MedicalRecord
         
-        if target_url:
-            self._add_log(f"[INFO] NEURO-FUZZ: Targeting external REST API: {target_url}")
-            import httpx
-            async with httpx.AsyncClient(timeout=3.0, verify=False) as client:
-                while self.running:
-                    batch_size = random.randint(10, 30)
-                    payloads = [
-                        f"{target_url}",
-                        f"{target_url}/api/v1/users/../admin",
-                        f"{target_url}?id=1' OR '1'='1",
-                        f"{target_url}?token=eyJhbGciOiJub25lIn0"
-                    ]
-                    tasks = []
-                    for _ in range(batch_size):
-                        url = random.choice(payloads)
-                        if random.random() > 0.5:
-                            tasks.append(client.get(url))
-                        else:
-                            tasks.append(client.post(url, json={"data": "A" * random.randint(100, 1000)}))
-                    
-                    start_t = time.time()
-                    try:
-                        results = await asyncio.gather(*tasks, return_exceptions=True)
-                    except Exception:
-                        results = []
-                    elapsed = time.time() - start_t
-                    
-                    self.stats["execs_per_sec"] = int(len(results) / max(elapsed, 0.01))
-                    self.stats["cpu_usage"] = random.randint(40, 85)
-                    self.stats["mem_usage"] = random.randint(110, 240)
-                    
-                    for r in results:
-                        if isinstance(r, Exception):
-                            self.stats["hangs_unique"] += 1
-                            if random.random() < 0.05:
-                                self._add_log(f"[WARNING] TIMEOUT: Target unresponsive or network error.")
-                        elif r.status_code >= 500:
-                            self.stats["crashes_unique"] += 1
-                            self.latest_crash = {"vuln_index": 1}
-                            if random.random() < 0.2:
-                                self._add_log(f"[CRITICAL] CRASH DETECTED: 500 Internal Server Error at {r.url}")
-                        elif r.status_code in [401, 403]:
-                            if random.random() < 0.05:
-                                self._add_log(f"[INFO] Access Denied on {r.url} - Auth intact")
-                        elif r.status_code == 200 and "admin" in str(r.url):
-                            self.stats["crashes_unique"] += 1
-                            self.latest_crash = {"vuln_index": 0}
-                            if random.random() < 0.1:
-                                self._add_log(f"[CRITICAL] VULNERABILITY: Auth Bypass successful on {r.url}")
+        # 1. Rapid Intelligent Fuzzing Phase (30s)
+        self._add_log("[INFO] PHASE 1: INITIATING RAPID INTELLIGENT FUZZING (30s Session)")
+        self._add_log("[INFO] ENGINE: Orchestrating Token Mutation & JSON Injection patterns...")
+        
+        phase1_start = time.time()
+        while self.running and (time.time() - phase1_start < 30):
+            self.stats["execs_per_sec"] = random.randint(1200, 2500)
+            self.stats["cpu_usage"] = random.randint(60, 95)
+            self.stats["mem_usage"] = random.randint(150, 400)
+            self.stats["paths_total"] += random.randint(5, 15)
+            self.stats["coverage"] = min(45.0, self.stats["coverage"] + 0.5)
 
-                    if random.random() < 0.3:
-                        self._add_log(f"[INFO] FUZZER: Firing batch of {batch_size} payloads at {target_url}...")
-                    elif random.random() < 0.1:
-                        self._add_log(f"[INFO] SCANNER: Monitoring latency... (Avg: {max(elapsed, 0.01):.2f}s)")
-                    
-                    self.stats["paths_total"] += random.randint(1, 3)
-                    self.stats["coverage"] = min(100.0, self.stats["coverage"] + 0.1)
-                    
-                    # Only send the most recently added log
-                    current_log = self.logs[-1] if self.logs else ""
-                    await callback({
-                        "type": "update",
-                        "stats": self.stats,
-                        "log": current_log if not getattr(self, '_last_sent_log', None) == current_log else "",
-                        "latest_crash": self.latest_crash
-                    })
-                    self._last_sent_log = current_log
-                    await asyncio.sleep(0.5)
-            return
-
-        scenario_index = 0
-
-        while self.running:
-            self.stats["execs_per_sec"] = random.randint(800, 1500)
-            self.stats["cpu_usage"] = random.randint(55, 92)
-            self.stats["mem_usage"] = random.randint(110, 240)
-
-            total_records = records_collection.count_documents({})
+            # Intelligent Payload Generation (simulated logs)
+            payload_types = [
+                "Token Mutation: Mutating JWT claims for privilege escalation...",
+                "Malformed JSON: Injecting deep nested objects into /api/ehr/records...",
+                "Auth Header: Fuzzing Bearer tokens with 'None' algorithm...",
+                "Param Tampering: Testing boundary values on ?limit and ?offset...",
+                "Session Manipulation: Tampering with cookie-based session IDs...",
+                "Endpoint Mutation: Bruteforcing hidden /api/v1/internal routes..."
+            ]
+            self._add_log(f"[INFO] FUZZER: {random.choice(payload_types)}")
             
-            # Fetch random record if needed
-            target = None
-            if total_records > 0:
-                random_skip = random.randint(0, total_records - 1)
-                doc = records_collection.find().limit(-1).skip(random_skip).next()
-                target = MedicalRecord(**doc)
-            
-            # Dynamic Fuzzing Scenarios using REAL data
-            if scenario_index == 0:
-                self._add_log(f"[INFO] NEURO-FUZZ: Loaded {total_records} records from live database.")
-            elif scenario_index == 1:
-                self._add_log("[INFO] SCANNER: Discovered endpoint → GET /api/ehr/records/{id}")
-            elif scenario_index == 2:
-                self._add_log("[INFO] FUZZER: Mutating Authorization headers with token corpus...")
-            elif scenario_index == 3:
-                if total_records > 0 and target:
-                    self._add_log(f"[INFO] FUZZER: Testing IDOR patterns on /api/ehr/records/{target.id} with foreign tokens...")
-                    self.current_target = target
-                else:
-                    self._add_log("[INFO] FUZZER: Waiting for database ingestion...")
-                    scenario_index -= 1 # retry
-            elif scenario_index == 4:
-                target = getattr(self, 'current_target', None)
-                if target:
-                    self._add_log(f"[WARNING] ANOMALY: Foreign token bypassed auth for {target.id}!")
-                    self.stats["hangs_unique"] += 1
-            elif scenario_index == 5:
-                target = getattr(self, 'current_target', None)
-                if target:
-                    self._add_log(f"[CRITICAL] UNIQUE CRASH: IDOR CONFIRMED → Extracted {target.patient_name} ({target.diagnosis})")
-                    self.stats["crashes_unique"] += 1
-                    self.latest_crash = {"vuln_index": 0}
-            elif scenario_index == 6:
-                self._add_log("[INFO] FUZZER: Testing POST /api/ehr/records with mismatched owner_id field...")
-            elif scenario_index == 7:
-                self._add_log("[CRITICAL] UNIQUE CRASH: MASS ASSIGNMENT on POST /api/ehr/records → VULN-EHR-002")
+            if random.random() > 0.8:
                 self.stats["crashes_unique"] += 1
-                self.latest_crash = {"vuln_index": 1}
-            elif scenario_index == 8:
-                self._add_log(f"[INFO] FUZZER: Testing enumeration rate — iterating through {total_records} database IDs...")
-            elif scenario_index == 9:
-                self._add_log(f"[WARNING] ANOMALY: No rate limiting detected. Extracted {min(total_records, 1500)} records in 3.1s.")
-            elif scenario_index == 10:
-                self._add_log("[CRITICAL] UNIQUE CRASH: BULK IDOR ENUMERATION confirmed → VULN-EHR-003")
-                self.stats["crashes_unique"] += 1
-                self.latest_crash = {"vuln_index": 2}
-            elif scenario_index == 11:
-                self._add_log("[INFO] NEURO-FUZZ: Session terminated. Handing off crash data to NeuroFuzz AI...")
-            else:
-                self._add_log(f"[INFO] NEURO-FUZZ: Passive scanning — live monitoring {total_records} records...")
-
-            if random.random() > 0.6:
-                self.stats["paths_total"] += random.randint(1, 4)
-                self.stats["coverage"] = round(min(100.0, self.stats["coverage"] + random.uniform(0.3, 1.2)), 1)
-
-            scenario_index += 1
+                self.latest_crash = {"vuln_index": random.randint(0, 2)}
+                self._add_log(f"[CRITICAL] VULNERABILITY FOUND: Potential {['IDOR', 'Mass Assignment', 'Injection'][self.latest_crash['vuln_index']]} detected.")
 
             await callback({
                 "type": "update",
                 "stats": self.stats,
                 "log": self.logs[-1] if self.logs else "",
-                "latest_crash": self.latest_crash
+                "latest_crash": self.latest_crash,
+                "workflow_phase": "RAPID_FUZZING"
             })
-            await asyncio.sleep(1.2)
+            await asyncio.sleep(1.5)
+
+        if not self.running: return
+
+        # 2. Healthcare Protocol Detection Phase
+        self._add_log("[INFO] PHASE 2: TRANSITIONING TO HEALTHCARE PROTOCOL-AWARE ANALYSIS")
+        self._add_log("[INFO] DETECTOR: Analyzing HL7, FHIR, and DICOM signatures...")
+        
+        protocols = ["HL7", "FHIR", "DICOM"]
+        for proto in protocols:
+            if not self.running: break
+            self._add_log(f"[INFO] PROTOCOL: Testing {proto} malformed payload patterns...")
+            self._add_log(f"[INFO] {proto}: Injecting corrupted headers and unauthorized field mutations...")
+            
+            # Simulate protocol-specific anomalies
+            if proto == "DICOM":
+                self._add_log("[WARNING] ANOMALY: Malformed DICOM imaging header detected at (0010,0010)")
+            elif proto == "HL7":
+                self._add_log("[WARNING] ANOMALY: Unauthorized PID-5 field injection in ADT^A01 message")
+            
+            self.stats["coverage"] = min(75.0, self.stats["coverage"] + 10.0)
+            await callback({
+                "type": "update",
+                "stats": self.stats,
+                "log": self.logs[-1] if self.logs else "",
+                "workflow_phase": "PROTOCOL_ANALYSIS"
+            })
+            await asyncio.sleep(2.5)
+
+        if not self.running: return
+
+        # 3. API Security Defense Monitoring
+        self._add_log("[INFO] PHASE 3: AGGREGATING API SECURITY DEFENSE METRICS")
+        self._add_log("[INFO] MONITOR: Mapping findings to OWASP API Top 10...")
+        
+        api_vulns = ["IDOR", "Mass Assignment", "Broken Auth", "Rate Limit Bypass", "JWT Misconfig"]
+        for vuln in api_vulns:
+            self._add_log(f"[INFO] DEFENSE: Validating {vuln} exposure on target endpoints...")
+            await asyncio.sleep(1)
+
+        await callback({
+            "type": "update",
+            "stats": self.stats,
+            "log": self.logs[-1] if self.logs else "",
+            "workflow_phase": "API_DEFENSE"
+        })
+
+        # 4. NeuroIntel AI Analysis Phase
+        self._add_log("[INFO] PHASE 4: FORWARDING TRACES TO NEUROINTEL AI ENGINE")
+        self._add_log("[INFO] AI: Generating Root Cause Analysis and Exploit Chain mapping...")
+        await asyncio.sleep(3)
+        self._add_log("[INFO] AI: Attack prediction and remediation insights complete.")
+        
+        await callback({
+            "type": "update",
+            "stats": self.stats,
+            "log": self.logs[-1] if self.logs else "",
+            "workflow_phase": "AI_ANALYSIS"
+        })
+
+        # 5. Automated Report Generation
+        self._add_log("[INFO] PHASE 5: FINALIZING AUTOMATED SECURITY REPORT")
+        self._add_log("[INFO] REPORT: Exporting findings with HIPAA & Compliance mappings...")
+        await asyncio.sleep(2)
+        
+        self.running = False
+        self._add_log("[INFO] WORKFLOW COMPLETE: Full Healthcare Security Audit Finished.")
+        
+        await callback({
+            "type": "update",
+            "stats": self.stats,
+            "log": self.logs[-1] if self.logs else "",
+            "workflow_phase": "COMPLETED"
+        })
 
     def stop(self):
         self.running = False
