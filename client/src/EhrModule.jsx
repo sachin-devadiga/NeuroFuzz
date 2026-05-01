@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Database, Shield, Lock, AlertTriangle, Play, 
@@ -68,12 +68,17 @@ export default function EhrModule() {
   const [isFuzzing, setIsFuzzing] = useState(false);
   const [breachData, setBreachData] = useState(null);
   const [isBreaching, setIsBreaching] = useState(false);
+  
+  const [uploadFile, setUploadFile] = useState(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadStatus, setUploadStatus] = useState(null);
 
   const endpoints = [
     { method: 'GET', path: '/api/ehr/patients', desc: 'Fetch list of all hospital patients', auth: true },
     { method: 'GET', path: '/api/ehr/records/{id}', desc: 'Retrieve detailed medical history', auth: true, vuln: 'IDOR' },
     { method: 'GET', path: '/api/ehr/billing', desc: 'Get patient financial and insurance data', auth: true },
     { method: 'POST', path: '/api/ehr/records', desc: 'Upload new patient diagnostic record', auth: true, vuln: 'Mass Assignment' },
+    { method: 'POST', path: '/api/ehr/upload-database', desc: 'Batch parse patient records from Excel, CSV, PDF, DOCX', auth: true },
   ];
 
   const vulnerabilities = [
@@ -83,33 +88,76 @@ export default function EhrModule() {
     { type: 'Data Leak', severity: 'High', desc: 'PII exposure in error responses' },
   ];
 
+  const handleUploadDatabase = async () => {
+    if (!uploadFile) return;
+    setIsUploading(true);
+    setUploadStatus(null);
+    
+    const formData = new FormData();
+    formData.append("file", uploadFile);
+    
+    try {
+      const res = await fetch(`${BASE}/api/ehr/upload-database`, {
+        method: 'POST',
+        body: formData
+      });
+      const data = await res.json();
+      setUploadStatus(data);
+    } catch (e) {
+      setUploadStatus({ status: 'error', message: 'Upload failed. Is backend running?' });
+    }
+    setIsUploading(false);
+    setUploadFile(null);
+  };
+
+  const wsRef = useRef(null);
+
   const startFuzzTesting = () => {
     if (isFuzzing) {
       setIsFuzzing(false);
+      if (wsRef.current) {
+        wsRef.current.send(JSON.stringify({ action: 'stop' }));
+        wsRef.current.close();
+      }
       return;
     }
-    setIsFuzzing(true);
-    setFuzzLogs([]);
     
-    const scenarios = [
-      { type: 'JSON Mutation', target: 'POST /api/ehr/records', payload: '{"id": "REC-999", "owner_id": "root"}' },
-      { type: 'Query Param Fuzz', target: 'GET /api/ehr/records?id=1\' OR \'1\'=\'1', payload: 'SQLi Injection payload' },
-      { type: 'Auth Header Mutation', target: 'GET /api/ehr/billing', payload: 'Authorization: Bearer NULL' },
-      { type: 'Path Traversal', target: 'GET /api/ehr/records/../../etc/passwd', payload: '../ fuzzing' },
-    ];
+    setIsFuzzing(true);
+    setFuzzLogs([`[${new Date().toLocaleTimeString()}] [INFO] Connecting to AegisFuzz Core Engine...`]);
+    
+    const ws = new WebSocket('ws://localhost:8000/ws');
+    wsRef.current = ws;
 
-    let i = 0;
-    const interval = setInterval(() => {
-      const s = scenarios[i % scenarios.length];
-      const result = Math.random() > 0.6 ? '💥 VULN DETECTED' : '✓ SECURE';
-      const log = `[${new Date().toLocaleTimeString()}] [${s.type}] ${s.target} → ${result}`;
-      setFuzzLogs(prev => [log, ...prev].slice(0, 50));
-      i++;
-      if (i > 15 && !isFuzzing) clearInterval(interval);
-    }, 1000);
+    ws.onopen = () => {
+      setFuzzLogs(prev => [`[${new Date().toLocaleTimeString()}] [INFO] Connection established. Initiating EHR Fuzzing sequence...`, ...prev]);
+      ws.send(JSON.stringify({ action: 'start' }));
+    };
 
-    return () => clearInterval(interval);
+    ws.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+      if (data.type === 'update' && data.log) {
+        setFuzzLogs(prev => [data.log, ...prev].slice(0, 50));
+      }
+    };
+
+    ws.onerror = (error) => {
+      setFuzzLogs(prev => [`[${new Date().toLocaleTimeString()}] [ERROR] WebSocket connection failed. Is the backend running?`, ...prev]);
+      setIsFuzzing(false);
+    };
+
+    ws.onclose = () => {
+      setIsFuzzing(false);
+    };
   };
+
+  // Cleanup websocket on unmount
+  useEffect(() => {
+    return () => {
+      if (wsRef.current) {
+        wsRef.current.close();
+      }
+    };
+  }, []);
 
   const simulateBreach = async () => {
     setIsBreaching(true);
@@ -139,6 +187,7 @@ export default function EhrModule() {
           <div style={{ display: 'flex', gap: 4, marginBottom: 16 }}>
             {[
               { id: 'endpoints', label: '🔌 API Endpoints', icon: Globe },
+              { id: 'upload', label: '📂 Upload Database', icon: Database },
               { id: 'fuzzing', label: '⚡ Live Fuzzing', icon: Play },
               { id: 'breach', label: '💀 Breach Simulator', icon: Skull },
             ].map(t => (
@@ -157,6 +206,77 @@ export default function EhrModule() {
           </div>
 
           <AnimatePresence mode="wait">
+            {activeTab === 'upload' && (
+              <motion.div key="upload" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+                <Panel style={{ padding: 20 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
+                    <Database size={14} style={{ color: C.champagne }} />
+                    <span style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 2, color: 'rgba(255,255,255,0.4)' }}>
+                      Ingest Medical Database
+                    </span>
+                  </div>
+                  <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.6)', marginBottom: 16 }}>
+                    Upload patient records in any format (Excel, CSV, PDF, or Word). AegisAI will automatically parse the unstructured data, extract PHI, and populate the live in-memory EHR Database for fuzz testing.
+                  </p>
+                  
+                  <div style={{ 
+                    border: '2px dashed rgba(247,231,206,0.2)', padding: 32, borderRadius: 12, 
+                    textAlign: 'center', background: 'rgba(0,0,0,0.2)' 
+                  }}>
+                    <input 
+                      type="file" 
+                      id="db-upload"
+                      style={{ display: 'none' }}
+                      accept=".csv, .xlsx, .xls, .pdf, .docx"
+                      onChange={(e) => setUploadFile(e.target.files[0])}
+                    />
+                    <label htmlFor="db-upload" style={{ cursor: 'pointer' }}>
+                      <div style={{ width: 48, height: 48, borderRadius: 24, background: 'rgba(61,122,83,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 12px' }}>
+                        <Database size={24} style={{ color: C.forestBright }} />
+                      </div>
+                      <span style={{ fontSize: 14, fontWeight: 600, color: C.champagne, display: 'block', marginBottom: 4 }}>
+                        {uploadFile ? uploadFile.name : 'Select Database File'}
+                      </span>
+                      <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>
+                        Supports .xlsx, .csv, .pdf, .docx
+                      </span>
+                    </label>
+                  </div>
+                  
+                  {uploadFile && (
+                    <div style={{ marginTop: 16, display: 'flex', justifyContent: 'flex-end' }}>
+                      <button 
+                        onClick={handleUploadDatabase}
+                        disabled={isUploading}
+                        style={{
+                          padding: '10px 24px', borderRadius: 6, fontSize: 13, fontWeight: 700, cursor: 'pointer',
+                          background: `linear-gradient(135deg, ${C.forestBright}, ${C.forest})`,
+                          color: '#fff', border: 'none', opacity: isUploading ? 0.7 : 1
+                        }}
+                      >
+                        {isUploading ? 'Parsing & Ingesting Data...' : 'Ingest to Database'}
+                      </button>
+                    </div>
+                  )}
+
+                  {uploadStatus && (
+                    <div style={{ 
+                      marginTop: 16, padding: 12, borderRadius: 8, 
+                      background: uploadStatus.status === 'error' ? 'rgba(192,57,43,0.1)' : 'rgba(61,122,83,0.1)',
+                      border: `1px solid ${uploadStatus.status === 'error' ? 'rgba(192,57,43,0.3)' : 'rgba(61,122,83,0.3)'}`
+                    }}>
+                      <h4 style={{ margin: 0, fontSize: 13, fontWeight: 700, color: uploadStatus.status === 'error' ? '#e74c3c' : C.forestBright }}>
+                        {uploadStatus.status === 'error' ? 'Ingestion Failed' : 'Database Ingestion Successful!'}
+                      </h4>
+                      <p style={{ margin: '4px 0 0 0', fontSize: 12, color: 'rgba(255,255,255,0.6)' }}>
+                        {uploadStatus.message}
+                      </p>
+                    </div>
+                  )}
+                </Panel>
+              </motion.div>
+            )}
+
             {activeTab === 'endpoints' && (
               <motion.div key="endpoints" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
                 <Panel style={{ padding: 20 }}>

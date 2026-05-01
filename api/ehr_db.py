@@ -74,86 +74,92 @@ VULNERABILITIES = [
     },
 ]
 
-# --- In-Memory Patient Database ---
-db: Dict[str, MedicalRecord] = {}
+import os
+from dotenv import load_dotenv
+from pymongo import MongoClient
 
+# Load environment variables
+load_dotenv()
+
+# --- MongoDB Initialization ---
+MONGO_URI = os.getenv("MONGODB_URI", "mongodb://localhost:27017/neurofuzzz")
+mongo_client = MongoClient(MONGO_URI)
+mongo_db = mongo_client.get_database()
+records_collection = mongo_db.get_collection("ehr_records")
+
+import random as _rnd
+from datetime import datetime as _dt, timedelta as _timedelta
 
 def init_db():
-    records = [
-        MedicalRecord(
-            id="REC-001", owner_id="user_alice",
-            patient_name="Alice Smith", date_of_birth="1985-03-22",
-            ssn_last4="4821", blood_type="A+",
-            diagnosis="Essential Hypertension", icd10_code="I10",
-            treatment_plan="Lisinopril 10mg daily. Low-sodium diet. Monthly BP monitoring.",
-            prescriptions=["Lisinopril 10mg", "Aspirin 81mg"],
-            allergies=["Sulfa drugs"],
-            last_visit="2026-04-10", attending_physician="Dr. Sarah Chen, MD",
-            billing_amount=320.50, insurance_provider="BlueCross BlueShield"
-        ),
-        MedicalRecord(
-            id="REC-002", owner_id="user_bob",
-            patient_name="Bob Jones", date_of_birth="1972-11-08",
-            ssn_last4="9034", blood_type="O-",
-            diagnosis="Type 2 Diabetes Mellitus", icd10_code="E11.9",
-            treatment_plan="Metformin 500mg twice daily. Quarterly HbA1c testing. Dietary counseling.",
-            prescriptions=["Metformin 500mg", "Glipizide 5mg"],
-            allergies=["Penicillin", "Latex"],
-            last_visit="2026-04-22", attending_physician="Dr. James Patel, MD",
-            billing_amount=540.00, insurance_provider="Aetna Health"
-        ),
-        MedicalRecord(
-            id="REC-003", owner_id="user_carol",
-            patient_name="Carol White", date_of_birth="1990-07-14",
-            ssn_last4="2267", blood_type="B+",
-            diagnosis="Generalized Anxiety Disorder", icd10_code="F41.1",
-            treatment_plan="Sertraline 50mg daily. CBT sessions bi-weekly. Sleep hygiene program.",
-            prescriptions=["Sertraline 50mg", "Clonazepam 0.5mg PRN"],
-            allergies=["None known"],
-            last_visit="2026-04-28", attending_physician="Dr. Emily Rodriguez, PsyD",
-            billing_amount=290.00, insurance_provider="United Healthcare"
-        ),
-        MedicalRecord(
-            id="REC-004", owner_id="user_david",
-            patient_name="David Park", date_of_birth="1965-01-30",
-            ssn_last4="7712", blood_type="AB+",
-            diagnosis="Chronic Obstructive Pulmonary Disease (COPD)", icd10_code="J44.1",
-            treatment_plan="Tiotropium inhaler once daily. Pulmonary rehab 3x/week. Annual spirometry.",
-            prescriptions=["Tiotropium 18mcg inhaler", "Albuterol rescue inhaler", "Prednisone 5mg"],
-            allergies=["NSAIDs", "Codeine"],
-            last_visit="2026-03-15", attending_physician="Dr. Michael Wong, MD",
-            billing_amount=780.25, insurance_provider="Medicare"
-        ),
-        MedicalRecord(
-            id="REC-005", owner_id="user_emma",
-            patient_name="Emma Johnson", date_of_birth="1998-09-03",
-            ssn_last4="5581", blood_type="A-",
-            diagnosis="Iron Deficiency Anemia", icd10_code="D50.9",
-            treatment_plan="Ferrous sulfate 325mg twice daily with Vitamin C. Dietary iron intake increase. Recheck CBC in 3 months.",
-            prescriptions=["Ferrous Sulfate 325mg", "Vitamin C 500mg"],
-            allergies=["Aspirin"],
-            last_visit="2026-04-30", attending_physician="Dr. Sarah Chen, MD",
-            billing_amount=185.00, insurance_provider="Cigna"
-        ),
-    ]
-    for r in records:
-        db[r.id] = r
+    # Only seed if database is completely empty
+    if records_collection.count_documents({}) > 0:
+        return
 
+    first_names = ["Alice", "Bob", "Carol", "David", "Emma", "Frank", "Grace", "Hana", "Isaac", "Julia", "Kevin", "Luna", "Michael", "Nina", "Oliver", "Paula", "Quinn", "Rachel", "Sam", "Tina"]
+    last_names = ["Smith", "Jones", "Patel", "Chen", "Brown", "Garcia", "Kim", "Nguyen", "Lee", "Wong", "Davis", "Miller", "Wilson", "Moore", "Taylor", "Anderson", "Thomas", "Jackson", "White", "Harris"]
+    diagnoses = [
+        ("Essential Hypertension", "I10", ["Lisinopril 10mg", "Aspirin 81mg"]),
+        ("Type 2 Diabetes Mellitus", "E11.9", ["Metformin 500mg", "Glipizide 5mg"]),
+        ("Generalized Anxiety Disorder", "F41.1", ["Sertraline 50mg"]),
+        ("COPD", "J44.1", ["Tiotropium inhaler", "Albuterol"]),
+        ("Iron Deficiency Anemia", "D50.9", ["Ferrous Sulfate 325mg", "Vitamin C"]),
+        ("Asthma", "J45.909", ["Budesonide", "Albuterol rescue inhaler"]),
+        ("Hyperlipidemia", "E78.5", ["Atorvastatin 40mg"]),
+        ("Hypothyroidism", "E03.9", ["Levothyroxine 50mcg"]),
+        ("Osteoarthritis", "M19.9", ["Ibuprofen 400mg", "Physical Therapy"]),
+        ("Migraine", "G43.909", ["Sumatriptan 50mg"])
+    ]
+    blood_types = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]
+    allergies_list = ["Penicillin", "Sulfa drugs", "Latex", "Peanuts", "Aspirin", "None known", "Codeine"]
+    insurances = ["BlueCross BlueShield", "Aetna Health", "United Healthcare", "Medicare", "Cigna", "Humana", "Kaiser Permanente"]
+    physicians = ["Dr. Sarah Chen, MD", "Dr. James Patel, MD", "Dr. Emily Rodriguez, PsyD", "Dr. Michael Wong, MD", "Dr. Robert Smith, DO"]
+
+    docs_to_insert = []
+    for i in range(1, 501):
+        record_id = f"REC-{i:03d}"
+        owner_id = f"user_{first_names[i % len(first_names)].lower()}_{i}"
+        name = f"{first_names[i % len(first_names)]} {last_names[(i * 3) % len(last_names)]}"
+        
+        dob = (_dt(1950, 1, 1) + _timedelta(days=_rnd.randint(0, 25000))).strftime("%Y-%m-%d")
+        ssn = f"{_rnd.randint(1000, 9999)}"
+        blood = _rnd.choice(blood_types)
+        
+        diag, icd, meds = _rnd.choice(diagnoses)
+        allergies = _rnd.sample(allergies_list, k=_rnd.randint(1, 2))
+        
+        last_visit = (_dt.now() - _timedelta(days=_rnd.randint(1, 365))).strftime("%Y-%m-%d")
+        physician = _rnd.choice(physicians)
+        billing = round(_rnd.uniform(100.0, 5000.0), 2)
+        insurance = _rnd.choice(insurances)
+
+        record = MedicalRecord(
+            id=record_id, owner_id=owner_id, patient_name=name, date_of_birth=dob,
+            ssn_last4=ssn, blood_type=blood, diagnosis=diag, icd10_code=icd,
+            treatment_plan=f"Standard protocol for {diag}.", prescriptions=meds,
+            allergies=allergies, last_visit=last_visit, attending_physician=physician,
+            billing_amount=billing, insurance_provider=insurance
+        )
+        docs_to_insert.append(record.dict())
+    
+    if docs_to_insert:
+        records_collection.insert_many(docs_to_insert)
 
 init_db()
 
 
 def get_record(record_id: str) -> Optional[MedicalRecord]:
-    return db.get(record_id)
-
+    doc = records_collection.find_one({"id": record_id})
+    if doc:
+        return MedicalRecord(**doc)
+    return None
 
 def create_record(record: MedicalRecord) -> MedicalRecord:
-    db[record.id] = record
+    records_collection.update_one({"id": record.id}, {"$set": record.dict()}, upsert=True)
     return record
 
-
 def list_records(owner_id: str) -> List[MedicalRecord]:
-    return [r for r in db.values() if r.owner_id == owner_id]
+    docs = records_collection.find({"owner_id": owner_id})
+    return [MedicalRecord(**doc) for doc in docs]
 
 
 def get_all_vulnerabilities():
@@ -162,3 +168,80 @@ def get_all_vulnerabilities():
 
 def get_vulnerability_by_index(index: int):
     return VULNERABILITIES[index % len(VULNERABILITIES)]
+
+
+import io
+import pandas as pd
+import PyPDF2
+import docx
+
+def process_uploaded_database(file_content: bytes, filename: str) -> int:
+    """Parses various file formats and populates the in-memory EHR database."""
+    global db
+    parsed_count = 0
+    new_records = []
+    
+    try:
+        if filename.endswith(".csv"):
+            df = pd.read_csv(io.BytesIO(file_content))
+            new_records = df.to_dict('records')
+        elif filename.endswith((".xls", ".xlsx")):
+            df = pd.read_excel(io.BytesIO(file_content))
+            new_records = df.to_dict('records')
+        elif filename.endswith(".pdf"):
+            reader = PyPDF2.PdfReader(io.BytesIO(file_content))
+            text = " ".join([page.extract_text() for page in reader.pages if page.extract_text()])
+            # For unstructured text like PDF, generate records based on word count chunks
+            words = text.split()
+            for i in range(0, len(words), 50):
+                new_records.append({"patient_name": " ".join(words[i:i+2]), "diagnosis": "Extracted from PDF"})
+        elif filename.endswith(".docx"):
+            doc = docx.Document(io.BytesIO(file_content))
+            text = " ".join([p.text for p in doc.paragraphs if p.text])
+            words = text.split()
+            for i in range(0, len(words), 50):
+                new_records.append({"patient_name": " ".join(words[i:i+2]), "diagnosis": "Extracted from DOCX"})
+        else:
+            # Fallback text parsing
+            text = file_content.decode('utf-8', errors='ignore')
+            for line in text.splitlines()[:50]:
+                if line.strip():
+                    new_records.append({"patient_name": line[:20], "diagnosis": "Extracted from Text"})
+                    
+        # Generate robust MedicalRecord objects from extracted data
+        start_id = records_collection.count_documents({}) + 1
+        docs_to_insert = []
+        for i, item in enumerate(new_records):
+            if not item: continue
+            rec_id = f"UPLOAD-{start_id + i:04d}"
+            name = str(item.get("patient_name") or item.get("Name") or item.get("Patient") or f"Patient_{rec_id}")
+            diag = str(item.get("diagnosis") or item.get("Diagnosis") or item.get("Condition") or "Unknown Uploaded Condition")
+            
+            record = MedicalRecord(
+                id=rec_id,
+                owner_id=f"user_{name.replace(' ', '').lower()}",
+                patient_name=name,
+                date_of_birth="1980-01-01",
+                ssn_last4=f"{_rnd.randint(1000, 9999)}",
+                blood_type=_rnd.choice(["A+", "O+", "B+", "AB-"]),
+                diagnosis=diag,
+                icd10_code="U07.1",
+                treatment_plan="Custom treatment based on uploaded data.",
+                prescriptions=["Medication A"],
+                allergies=["None"],
+                last_visit=_dt.now().strftime("%Y-%m-%d"),
+                attending_physician="Dr. Upload Specialist",
+                billing_amount=0.0,
+                insurance_provider="Unknown"
+            )
+            docs_to_insert.append(record.dict())
+            parsed_count += 1
+            if parsed_count > 1000: break # Cap uploads to 1000 records for memory safety
+            
+        if docs_to_insert:
+            records_collection.insert_many(docs_to_insert)
+            
+    except Exception as e:
+        print(f"Error parsing database upload: {e}")
+        
+    return parsed_count

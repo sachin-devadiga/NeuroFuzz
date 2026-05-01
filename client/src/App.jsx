@@ -96,15 +96,6 @@ export default function App() {
   const [selectedReport, setSelectedReport] = useState(null);
   const [latestCrash, setLatestCrash] = useState({});
 
-  const [iotFw, setIotFw] = useState(null);
-  const [iotFuzzing, setIotFuzzing] = useState(false);
-  const [iotMode, setIotMode] = useState('QEMU');
-  const [iotFileIdx, setIotFileIdx] = useState(0);
-  const [iotLogs, setIotLogs] = useState([]);
-  const [iotStats, setIotStats] = useState({ cpu: 0, mem: 0, crashes: 0 });
-  const iotTimerRef = useRef(null);
-  const [loadingIot, setLoadingIot] = useState(false);
-
   const ws = useRef(null);
   const termRef = useRef(null);
 
@@ -132,67 +123,6 @@ export default function App() {
   const toggleFuzzing = () => {
     ws.current?.send(JSON.stringify({ action: running ? 'stop' : 'start' }));
     setRunning(!running);
-  };
-
-  const startIotFuzz = () => {
-    if (iotFuzzing) {
-      clearInterval(iotTimerRef.current);
-      setIotFuzzing(false);
-      setIotLogs(p => [...p, `[${new Date().toLocaleTimeString()}] [INFO] AEGIS-IoT: Fuzzing halted by user.`]);
-      return;
-    }
-    if (!iotFw) { alert('Please upload firmware first.'); return; }
-    setIotFuzzing(true);
-    const msgs = [
-      `[INFO] AEGIS-IoT: Starting ${iotMode} sandbox for ${iotFw.filename}`,
-      `[INFO] AEGIS-IoT: Architecture ${iotFw.architecture} detected. Loading seed corpus...`,
-      `[INFO] FUZZER: Mutating BLE packet inputs — 1024 variants generated`,
-      `[WARNING] ANOMALY: Unexpected response at entry 0x08004A2F (strcpy region)`,
-      `[CRITICAL] CRASH: Buffer overflow confirmed — strcpy in BLE handler (offset 0x4A2F)`,
-      `[INFO] FUZZER: Pivoting to RF packet simulation...`,
-      `[WARNING] ANOMALY: Heap allocation failure in malloc at 0x0800F112`,
-      `[CRITICAL] CRASH: NULL dereference after malloc failure — BLE stack panic`,
-      `[INFO] AEGIS-IoT: Coverage now at 68%. Exploring telemetry logger...`,
-      `[INFO] FUZZER: Injecting format string payloads into sprintf at 0x0800A344`,
-    ];
-    let i = 0;
-    iotTimerRef.current = setInterval(() => {
-      if (i < msgs.length) {
-        setIotLogs(p => [...p.slice(-49), `[${new Date().toLocaleTimeString()}] ${msgs[i++]}`]);
-      }
-      setIotStats({
-        cpu: Math.floor(55 + Math.random() * 35),
-        mem: Math.floor(80 + Math.random() * 120),
-        crashes: Math.floor(Math.random() * 3),
-      });
-    }, 1200);
-  };
-
-  const runAIAnalysis = async () => {
-    const r = await fetch('http://127.0.0.1:8000/api/analyze');
-    setAiReport(await r.json());
-  };
-
-  const uploadFirmware = async () => {
-    setIotFw(null);
-    setLoadingIot(true);
-    setIotLogs([`[${new Date().toLocaleTimeString()}] [INFO] AEGIS-IoT: Preparing analyzer hub...`]);
-    setIotStats({ cpu: 0, mem: 0, crashes: 0 });
-    
-    try {
-      const res = await fetch(`http://127.0.0.1:8000/api/iot/analyze?file_index=${iotFileIdx}`, { method: 'POST' });
-      const data = await res.json();
-      
-      // Simulate real binary analysis time
-      await new Promise(r => setTimeout(r, 1500));
-      
-      setIotFw(data);
-      setIotLogs(p => [...p, `[${new Date().toLocaleTimeString()}] [INFO] AEGIS-IoT: Analysis complete for ${data.filename}`]);
-    } catch (e) {
-      setIotLogs(p => [...p, `[${new Date().toLocaleTimeString()}] [ERROR] AEGIS-IoT: Connection refused.`]);
-    } finally {
-      setLoadingIot(false);
-    }
   };
 
   const runFullSweep = async () => {
@@ -262,8 +192,8 @@ export default function App() {
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" vertical={false} />
-                <XAxis dataKey="t" hide />
-                <YAxis stroke="rgba(255,255,255,0.15)" fontSize={9} tickLine={false} axisLine={false} />
+                <XAxis dataKey="t" stroke="rgba(255,255,255,0.4)" fontSize={10} tickLine={false} axisLine={true} label={{ value: 'Time', position: 'insideBottom', offset: -5, fill: 'rgba(255,255,255,0.6)', fontSize: 10 }} />
+                <YAxis stroke="rgba(255,255,255,0.4)" fontSize={10} tickLine={false} axisLine={true} label={{ value: 'Executions / sec', angle: -90, position: 'insideLeft', fill: 'rgba(255,255,255,0.6)', fontSize: 10 }} />
                 <Tooltip contentStyle={{ background: '#111a14', border: '1px solid rgba(247,231,206,0.15)', fontSize: 11, color: C.champagne }} />
                 <Area type="monotone" dataKey="v" stroke={C.champagne} strokeWidth={1.5} fill="url(#grad)" />
               </AreaChart>
@@ -328,269 +258,6 @@ export default function App() {
     </div>
   );
 
-  // ── IoT Firmware Module ──
-  const IoTFirmware = () => (
-    <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h2 className="text-2xl font-bold" style={{ color: C.champagne }}>Medical IoT <span style={{ color: C.forestBright }}>Firmware Analyzer</span></h2>
-        <p className="text-sm text-white/40 mt-1">Static analysis, live fuzzing, and vulnerability heatmap for embedded medical devices</p>
-      </div>
-
-      {/* Upload + Fuzzing Control */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-
-        {/* Firmware Upload */}
-        <div className="glass-panel forest-border p-5 space-y-4">
-          <div className="flex items-center gap-2">
-            <Upload size={15} style={{ color: C.champagne }} />
-            <span className="text-xs font-bold uppercase tracking-widest text-white/50">Firmware Upload</span>
-          </div>
-
-          <div className="flex gap-3">
-            {[{label:'Pacemaker v3.2.1', i:0},{label:'Insulin Pump v2.0', i:1}].map(({label, i}) => (
-              <button key={i} onClick={() => setIotFileIdx(i)}
-                className="flex-1 py-2 rounded-lg text-xs font-bold border transition-all"
-                style={iotFileIdx === i
-                  ? { background: 'rgba(247,231,206,0.12)', color: C.champagne, borderColor: C.champagneDim }
-                  : { background: 'transparent', color: 'rgba(255,255,255,0.35)', borderColor: 'rgba(255,255,255,0.1)' }}>
-                {label}
-              </button>
-            ))}
-          </div>
-
-          {/* Drop zone */}
-          <button className="w-full border-2 border-dashed rounded-xl p-6 text-center transition-all cursor-pointer hover:border-champagne/40"
-            style={{ borderColor: 'rgba(247,231,206,0.15)', background: 'rgba(247,231,206,0.02)' }}
-            onClick={uploadFirmware}
-            disabled={loadingIot}>
-            {loadingIot ? (
-              <RefreshCw size={28} className="mx-auto mb-2 animate-spin" style={{ color: C.champagne }} />
-            ) : (
-              <Upload size={28} className="mx-auto mb-2" style={{ color: 'rgba(247,231,206,0.3)' }} />
-            )}
-            <p className="text-sm font-semibold" style={{ color: C.champagneDim }}>
-              {loadingIot ? 'Analyzing Binary...' : 'Click to Load Firmware'}
-            </p>
-            <p className="text-[10px] text-white/30 mt-1">
-              {iotFileIdx === 0 ? 'pacemaker_v3.2.1.bin' : 'insulin_pump_fw_2.0.bin'}
-            </p>
-          </button>
-
-          {iotFw && (
-            <div className="space-y-2">
-              <div className="flex items-center gap-2 text-xs" style={{ color: C.forestBright }}>
-                <CheckCircle2 size={13} /> Firmware analyzed successfully
-              </div>
-              <div className="grid grid-cols-2 gap-2 text-[11px]">
-                {[['Architecture', iotFw.architecture],['Entry Point', iotFw.entry_point],
-                  ['File Size', iotFw.file_size],['Compiler', iotFw.compiler]].map(([k,v]) => (
-                  <div key={k} className="p-2 rounded-lg" style={{ background: 'rgba(0,0,0,0.3)' }}>
-                    <p className="text-white/30 text-[9px] uppercase">{k}</p>
-                    <p className="font-mono mt-0.5" style={{ color: C.champagneDim }}>{v}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Fuzzing Control + Live Monitor */}
-        <div className="space-y-4">
-          <div className="glass-panel forest-border p-5 space-y-4">
-            <div className="flex items-center gap-2">
-              <Microchip size={15} style={{ color: C.champagne }} />
-              <span className="text-xs font-bold uppercase tracking-widest text-white/50">Fuzzing Control</span>
-            </div>
-
-            <div className="flex gap-2">
-              {['QEMU','Packet Sim'].map(m => (
-                <button key={m} onClick={() => setIotMode(m)}
-                  className="flex-1 py-2 rounded-lg text-xs font-bold border transition-all"
-                  style={iotMode === m
-                    ? { background: 'rgba(61,122,83,0.2)', color: C.forestBright, borderColor: C.forest }
-                    : { background: 'transparent', color: 'rgba(255,255,255,0.35)', borderColor: 'rgba(255,255,255,0.1)' }}>
-                  {m === 'QEMU' ? '🖥 QEMU Mode' : '📡 Packet Sim'}
-                </button>
-              ))}
-            </div>
-
-            <button onClick={startIotFuzz}
-              className="w-full py-2.5 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition-all"
-              style={iotFuzzing
-                ? { background: 'rgba(192,57,43,0.15)', color: '#e74c3c', border: '1px solid rgba(192,57,43,0.4)' }
-                : { background: `linear-gradient(135deg, ${C.champagne}, ${C.champagneDim})`, color: '#0b0f0c' }}>
-              {iotFuzzing ? <><Square size={14}/> Stop IoT Fuzzing</> : <><Play size={14}/> Start IoT Fuzzing</>}
-            </button>
-          </div>
-
-          {/* Live Execution Monitor */}
-          {iotFw && (
-            <div className="glass-panel forest-border p-5">
-              <div className="flex items-center gap-2 mb-4">
-                <Activity size={15} style={{ color: C.champagne }} />
-                <span className="text-xs font-bold uppercase tracking-widest text-white/50">Live Execution Monitor</span>
-                {iotFuzzing && <span className="ml-auto text-[9px] font-bold px-2 py-0.5 rounded" style={{ background: 'rgba(61,122,83,0.2)', color: C.forestBright }}>ACTIVE</span>}
-              </div>
-              <div className="grid grid-cols-3 gap-3">
-                {[{label:'CPU',value:`${iotStats.cpu}%`,color:C.champagne,icon:Cpu},
-                  {label:'Memory',value:`${iotStats.mem}MB`,color:C.forestBright,icon:HardDrive},
-                  {label:'Crashes 💥',value:iotStats.crashes,color:iotStats.crashes>0?C.danger:C.champagneDim,icon:AlertTriangle}].map(({label,value,color,icon:Ic}) => (
-                  <div key={label} className="p-3 rounded-lg text-center" style={{ background: 'rgba(0,0,0,0.3)' }}>
-                    <Ic size={14} className="mx-auto mb-1" style={{ color }} />
-                    <p className="text-[9px] text-white/30 uppercase">{label}</p>
-                    <p className="font-mono font-bold text-base mt-0.5" style={{ color }}>{value}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {!iotFw && (
-            <div className="h-full flex flex-col items-center justify-center glass-panel forest-border p-8 text-center opacity-40">
-              <Shield size={32} className="mb-4" />
-              <p className="text-sm font-bold">Analysis Offline</p>
-              <p className="text-[10px] mt-1">Upload a binary to activate monitoring</p>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Memory Sections */}
-      {iotFw && (
-        <div className="glass-panel forest-border p-5">
-          <div className="flex items-center gap-2 mb-4">
-            <Database size={15} style={{ color: C.forestBright }} />
-            <span className="text-xs font-bold uppercase tracking-widest text-white/50">Memory Sections</span>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs font-mono">
-              <thead>
-                <tr className="text-white/30 text-left border-b" style={{ borderColor: 'rgba(255,255,255,0.05)' }}>
-                  {['Section','Address','Size','Flags'].map(h => <th key={h} className="pb-2 font-medium pr-6">{h}</th>)}
-                </tr>
-              </thead>
-              <tbody>
-                {iotFw.sections.map((s,i) => (
-                  <tr key={i} className="border-b" style={{ borderColor: 'rgba(255,255,255,0.03)' }}>
-                    <td className="py-1.5 pr-6" style={{ color: C.champagne }}>{s.name}</td>
-                    <td className="py-1.5 pr-6 text-white/50">{s.addr}</td>
-                    <td className="py-1.5 pr-6 text-white/50">{s.size}</td>
-                    <td className="py-1.5"><span className="px-2 py-0.5 rounded text-[9px]" style={{ background: 'rgba(61,122,83,0.15)', color: C.forestBright }}>{s.flags}</span></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* Risky Functions */}
-      {iotFw && (
-        <div className="glass-panel forest-border p-5">
-          <div className="flex items-center gap-2 mb-4">
-            <AlertTriangle size={15} style={{ color: C.danger }} />
-            <span className="text-xs font-bold uppercase tracking-widest text-white/50">Risky Functions Detected</span>
-            <span className="ml-auto text-[9px] font-bold px-2 py-0.5 rounded" style={{ background: 'rgba(192,57,43,0.15)', color: C.danger }}>{iotFw.risky_functions.length} FOUND</span>
-          </div>
-          <div className="space-y-2">
-            {iotFw.risky_functions.map((fn, i) => (
-              <motion.div key={i} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.05 }}
-                className="flex items-start gap-3 p-3 rounded-lg" style={{ background: 'rgba(0,0,0,0.25)' }}>
-                <span className="font-mono font-bold text-sm" style={{ color: riskColor(fn.risk), minWidth: 80 }}>{fn.name}()</span>
-                <span className="font-mono text-[10px] text-white/30" style={{ minWidth: 110 }}>{fn.addr}</span>
-                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded border shrink-0"
-                  style={{ color: riskColor(fn.risk), borderColor: `${riskColor(fn.risk)}40`, background: `${riskColor(fn.risk)}10` }}>
-                  {fn.risk}
-                </span>
-                <span className="text-xs text-white/50 leading-relaxed">{fn.detail}</span>
-              </motion.div>
-            ))}
-          </div>
-
-          {/* Suspicious Strings */}
-          <div className="mt-4 pt-4 border-t" style={{ borderColor: 'rgba(255,255,255,0.05)' }}>
-            <p className="text-[10px] text-white/30 uppercase mb-2">Strings of Interest</p>
-            <div className="flex flex-wrap gap-2">
-              {iotFw.strings_of_interest.map(s => (
-                <span key={s} className="font-mono text-[11px] px-2 py-0.5 rounded"
-                  style={{ background: 'rgba(192,57,43,0.12)', color: '#e8a598', border: '1px solid rgba(192,57,43,0.25)' }}>
-                  "{s}"
-                </span>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 🔥 Vulnerability Heatmap */}
-      {iotFw && (
-        <div className="glass-panel forest-border p-5">
-          <div className="flex items-center gap-2 mb-5">
-            <Flame size={15} style={{ color: C.danger }} />
-            <span className="text-xs font-bold uppercase tracking-widest text-white/50">Vulnerability Heatmap</span>
-            <span className="text-[10px] text-white/30 ml-auto">Score = exposure risk (0–100)</span>
-          </div>
-          <div className="space-y-3">
-            {iotFw.heatmap.map((h, i) => (
-              <motion.div key={i} initial={{ opacity: 0, scaleX: 0 }} animate={{ opacity: 1, scaleX: 1 }}
-                transition={{ delay: i * 0.06 }} style={{ originX: 0 }}>
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-medium text-white/70">{h.module}</span>
-                  <div className="flex items-center gap-3">
-                    {h.crashes > 0 && <span className="text-[10px] font-bold" style={{ color: C.danger }}>💥 {h.crashes} crashes</span>}
-                    <span className="font-mono text-xs font-bold" style={{ color: h.score >= 80 ? C.danger : h.score >= 55 ? C.warning : C.champagneDim }}>
-                      {h.score}/100
-                    </span>
-                  </div>
-                </div>
-                <div className="h-5 w-full rounded-lg overflow-hidden relative" style={{ background: 'rgba(255,255,255,0.04)' }}>
-                  <motion.div className="h-full rounded-lg relative"
-                    style={{ background: heatColor(h.score), width: `${h.score}%` }}
-                    initial={{ width: 0 }} animate={{ width: `${h.score}%` }}
-                    transition={{ delay: i * 0.06 + 0.2, duration: 0.8, ease: 'easeOut' }}>
-                    <div className="absolute inset-0 opacity-30" style={{ backgroundImage: 'repeating-linear-gradient(90deg, transparent, transparent 8px, rgba(255,255,255,0.08) 8px, rgba(255,255,255,0.08) 9px)' }} />
-                  </motion.div>
-                </div>
-              </motion.div>
-            ))}
-          </div>
-
-          {/* Heatmap Legend */}
-          <div className="flex gap-5 mt-5 pt-4 border-t text-[10px]" style={{ borderColor: 'rgba(255,255,255,0.05)' }}>
-            {[{color:C.danger,label:'Critical (80–100)'},
-              {color:C.warning,label:'High (55–79)'},
-              {color:C.forestBright,label:'Medium (30–54)'},
-              {color:'#3d4f44',label:'Low (0–29)'}].map(({color,label}) => (
-              <div key={label} className="flex items-center gap-1.5">
-                <div className="w-3 h-3 rounded-sm" style={{ background: color }} />
-                <span className="text-white/40">{label}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Live IoT Execution Stream */}
-      {iotFw && (
-        <div className="glass-panel forest-border overflow-hidden">
-          <div className="flex items-center gap-2 px-4 py-2.5 border-b" style={{ background: 'rgba(0,0,0,0.3)', borderColor: 'rgba(255,255,255,0.05)' }}>
-            <Terminal size={13} style={{ color: C.champagne }} />
-            <span className="text-[10px] font-mono uppercase tracking-widest text-white/40">IoT Execution Stream</span>
-          </div>
-          <div className="h-48 p-3 font-mono text-[11px] overflow-y-auto terminal-scrollbar" style={{ background: 'rgba(0,0,0,0.5)' }}>
-            {iotLogs.length === 0 && <p className="text-white/20">Start fuzzing to see live output...</p>}
-            {iotLogs.map((log, i) => {
-              const col = log.includes('[CRITICAL]') ? C.danger : log.includes('[WARNING]') ? C.warning : 'rgba(247,231,206,0.6)';
-              return <div key={i} className="mb-1" style={{ color: col }}>{log}</div>;
-            })}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-
-  // ── AI Analysis ──
   const AIAnalysis = () => (
     <div className="space-y-6">
       <div className="flex items-end justify-between flex-wrap gap-4">
@@ -727,13 +394,9 @@ export default function App() {
         <nav className="flex-1 mt-2">
           {[
             { icon: Activity,       label: 'Healthcare Command', id: 'Dashboard' },
-            { icon: Upload,         label: 'Medical IoT Firmware',id: 'IoT' },
-            { icon: Database,       label: 'DICOM/HL7 Protocols', id: 'DICOM' },
             { icon: HeartPulse,     label: 'EHR API Defense',    id: 'EHR' },
             { icon: Brain,          label: 'NeuroFuzz AI',        id: 'AI' },
-            { icon: Sparkles,       label: 'AI Remediation',      id: 'Remediation' },
-            { icon: FileText,       label: 'Compliance Reports',  id: 'Reports' },
-            { icon: Settings,       label: 'Settings',            id: 'Settings' },
+            { icon: Sparkles,       label: 'AI Remediation',      id: 'Remediation' }
           ].map(({ icon, label, id }) => (
             <SidebarItem key={id} icon={icon} label={label}
               active={activeModule === id}
@@ -792,14 +455,10 @@ export default function App() {
           <AnimatePresence mode="wait">
             <motion.div key={activeModule} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
               {activeModule === 'Dashboard' && <Dashboard />}
-              {activeModule === 'IoT' && <IoTFirmware />}
-              {activeModule === 'DICOM' && <DicomModule />}
               {activeModule === 'EHR' && <EhrModule />}
               {activeModule === 'AI' && <NeuroFuzzModule />}
               {activeModule === 'Remediation' && <AiRemediationModule />}
-              {activeModule === 'Reports' && <ComplianceModule />}
-              {activeModule === 'Settings' && <SettingsModule />}
-              {!['Dashboard','IoT','DICOM','EHR','AI','Reports','Remediation','Settings'].includes(activeModule) && (
+              {!['Dashboard','EHR','AI','Remediation'].includes(activeModule) && (
                 <div className="h-80 flex flex-col items-center justify-center text-center">
                   <Shield size={40} className="mb-4" style={{ color: 'rgba(247,231,206,0.15)' }} />
                   <h3 className="text-lg font-bold mb-2" style={{ color: C.champagne }}>{activeModule} Module</h3>

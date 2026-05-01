@@ -2,9 +2,9 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Depends, HTTPExcept
 from fastapi.middleware.cors import CORSMiddleware
 import asyncio
 import json
-from api.fuzz_engine import engine
-from api.ai_analyzer import analyzer
-from api.ehr_db import get_record, create_record, list_records, MedicalRecord
+from fuzz_engine import engine
+from ai_analyzer import analyzer
+from ehr_db import get_record, create_record, list_records, MedicalRecord
 
 app = FastAPI(title="AegisFuzz AI — Healthcare Security Platform")
 
@@ -42,76 +42,7 @@ async def stop_fuzzing():
     return {"message": "Fuzzing session stopped"}
 
 
-# ─── Medical IoT Firmware Analysis ────────────────────────────────────────────
-
-import random as _random
-
-FIRMWARE_PROFILES = [
-    {
-        "filename": "pacemaker_v3.2.1.bin",
-        "architecture": "ARM Cortex-M4",
-        "endianness": "Little Endian",
-        "entry_point": "0x08000184",
-        "file_size": "512 KB",
-        "compiler": "GCC 9.3.1 (arm-none-eabi)",
-        "sections": [
-            {"name": ".text",  "addr": "0x08000000", "size": "361 KB", "flags": "RX"},
-            {"name": ".data",  "addr": "0x20000000", "size": "12 KB",  "flags": "RW"},
-            {"name": ".bss",   "addr": "0x20003000", "size": "8 KB",   "flags": "RW"},
-        ],
-        "risky_functions": [
-            {"name": "strcpy",   "addr": "0x08004A2F", "risk": "Critical", "detail": "Unbounded string copy — buffer overflow possible in BLE packet handler"},
-            {"name": "gets",     "addr": "0x08007B10", "risk": "Critical", "detail": "Deprecated unsafe input — allows stack smashing via serial interface"},
-            {"name": "sprintf",  "addr": "0x0800A344", "risk": "High",     "detail": "Format string injection in telemetry log builder"},
-            {"name": "memcpy",   "addr": "0x08002C81", "risk": "Medium",   "detail": "No length validation on DICOM data copy — heap overflow risk"},
-            {"name": "malloc",   "addr": "0x0800F112", "risk": "Medium",   "detail": "Unchecked allocation in BLE stack — NULL dereference on OOM"},
-            {"name": "free",     "addr": "0x0800F1A0", "risk": "High",     "detail": "Double-free condition in connection teardown path"},
-        ],
-        "heatmap": [
-            {"module": "BLE Stack",        "score": 94, "crashes": 12},
-            {"module": "DICOM Parser",     "score": 87, "crashes": 9},
-            {"module": "Serial Interface", "score": 76, "crashes": 7},
-            {"module": "Telemetry Logger", "score": 61, "crashes": 5},
-            {"module": "Crypto Module",    "score": 38, "crashes": 2},
-            {"module": "Bootloader",       "score": 22, "crashes": 1},
-            {"module": "Power Manager",    "score": 15, "crashes": 0},
-        ],
-        "strings_of_interest": ["admin", "debug_mode=1", "password", "FACTORY_RESET", "bypass_auth"],
-    },
-    {
-        "filename": "insulin_pump_fw_2.0.bin",
-        "architecture": "ARM Cortex-M3",
-        "endianness": "Little Endian",
-        "entry_point": "0x08000100",
-        "file_size": "256 KB",
-        "compiler": "IAR EWARM 8.50",
-        "sections": [
-            {"name": ".text",  "addr": "0x08000000", "size": "180 KB", "flags": "RX"},
-            {"name": ".data",  "addr": "0x20000000", "size": "6 KB",   "flags": "RW"},
-            {"name": ".bss",   "addr": "0x20001800", "size": "4 KB",   "flags": "RW"},
-        ],
-        "risky_functions": [
-            {"name": "strcpy",   "addr": "0x080021F0", "risk": "Critical", "detail": "Dosage string parsing — unchecked copy from RF packet"},
-            {"name": "strcat",   "addr": "0x08003A10", "risk": "High",     "detail": "Accumulates patient data into fixed buffer without bounds"},
-            {"name": "atoi",     "addr": "0x08005520", "risk": "Medium",   "detail": "No range check on dosage value — integer overflow leads to overdose logic"},
-        ],
-        "heatmap": [
-            {"module": "RF Packet Handler", "score": 96, "crashes": 14},
-            {"module": "Dosage Calculator", "score": 82, "crashes": 8},
-            {"module": "Alarm System",      "score": 55, "crashes": 3},
-            {"module": "Display Driver",    "score": 31, "crashes": 1},
-            {"module": "Battery Monitor",   "score": 12, "crashes": 0},
-        ],
-        "strings_of_interest": ["override_dose", "service_mode", "calibrate_bypass", "root"],
-    },
-]
-
-
-@app.post("/api/iot/analyze")
-async def analyze_firmware(file_index: int = 0):
-    """Simulate firmware binary analysis."""
-    profile = FIRMWARE_PROFILES[file_index % len(FIRMWARE_PROFILES)]
-    return {"status": "analyzed", **profile}
+# ─── Medical IoT Firmware Analysis section has been removed as per user request ───
 
 
 # ─── DICOM / HL7 Protocol Generator & Fuzzer ─────────────────────────────────
@@ -630,6 +561,40 @@ async def update_settings(settings: dict):
     global current_settings
     current_settings.update(settings)
     return {"status": "success", "settings": current_settings}
+
+from fastapi import File, UploadFile
+from ehr_db import process_uploaded_database, records_collection, get_record, list_records
+
+@app.post("/api/ehr/upload-database")
+async def upload_database(file: UploadFile = File(...)):
+    """Handles parsing of Excel, CSV, PDF, and DOCX files into the EHR Database."""
+    try:
+        content = await file.read()
+        added_count = process_uploaded_database(content, file.filename)
+        return {
+            "status": "success",
+            "message": f"Successfully parsed {file.filename} and extracted {added_count} records.",
+            "total_records_now": records_collection.count_documents({})
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/api/ehr/records/{record_id}")
+async def get_patient_record(record_id: str, current_user: str = Depends(get_current_user)):
+    """VULNERABLE ENDPOINT: Retrieves a medical record WITHOUT checking if it belongs to the current user (IDOR)."""
+    record = get_record(record_id)
+    if not record:
+        raise HTTPException(status_code=404, detail="Record not found")
+    
+    # INTENTIONAL VULNERABILITY (IDOR):
+    # We should check: if record.owner_id != current_user: raise 403
+    # But we don't! The attacker can access ANY record.
+    return record
+
+@app.get("/api/ehr/records")
+async def get_all_patient_records(current_user: str = Depends(get_current_user)):
+    """Retrieves all medical records for the current user."""
+    return list_records(current_user)
 
 
 # ─── WebSocket ───────────────────────────────────────────────────────────────

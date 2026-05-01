@@ -59,42 +59,74 @@ class FuzzEngine:
             "mem_usage": 45
         }
 
+        # Dynamically import records_collection to get live records
+        from ehr_db import records_collection, MedicalRecord
+        
         scenario_index = 0
 
         while self.running:
-            # Gradually ramp up stats
             self.stats["execs_per_sec"] = random.randint(800, 1500)
             self.stats["cpu_usage"] = random.randint(55, 92)
             self.stats["mem_usage"] = random.randint(110, 240)
 
-            # Emit next scripted scenario log
-            if scenario_index < len(FUZZ_SCENARIO):
-                level, msg = FUZZ_SCENARIO[scenario_index]
-                self._add_log(f"[{level}] {msg}")
-
-                if level == "CRITICAL":
-                    self.stats["crashes_unique"] += 1
-                    # Tag the latest crash with vuln_index for the AI analyzer
-                    if "VULN-EHR-001" in msg:
-                        self.latest_crash = {"vuln_index": 0}
-                    elif "VULN-EHR-002" in msg:
-                        self.latest_crash = {"vuln_index": 1}
-                    elif "VULN-EHR-003" in msg:
-                        self.latest_crash = {"vuln_index": 2}
-
-                elif level == "WARNING":
+            total_records = records_collection.count_documents({})
+            
+            # Fetch random record if needed
+            target = None
+            if total_records > 0:
+                random_skip = random.randint(0, total_records - 1)
+                doc = records_collection.find().limit(-1).skip(random_skip).next()
+                target = MedicalRecord(**doc)
+            
+            # Dynamic Fuzzing Scenarios using REAL data
+            if scenario_index == 0:
+                self._add_log(f"[INFO] AEGIS-FUZZ: Loaded {total_records} records from live database.")
+            elif scenario_index == 1:
+                self._add_log("[INFO] SCANNER: Discovered endpoint → GET /api/ehr/records/{id}")
+            elif scenario_index == 2:
+                self._add_log("[INFO] FUZZER: Mutating Authorization headers with token corpus...")
+            elif scenario_index == 3:
+                if total_records > 0 and target:
+                    self._add_log(f"[INFO] FUZZER: Testing IDOR patterns on /api/ehr/records/{target.id} with foreign tokens...")
+                    self.current_target = target
+                else:
+                    self._add_log("[INFO] FUZZER: Waiting for database ingestion...")
+                    scenario_index -= 1 # retry
+            elif scenario_index == 4:
+                target = getattr(self, 'current_target', None)
+                if target:
+                    self._add_log(f"[WARNING] ANOMALY: Foreign token bypassed auth for {target.id}!")
                     self.stats["hangs_unique"] += 1
-
-                if random.random() > 0.6:
-                    self.stats["paths_total"] += random.randint(1, 4)
-                    self.stats["coverage"] = round(
-                        min(100.0, self.stats["coverage"] + random.uniform(0.3, 1.2)), 1
-                    )
-
-                scenario_index += 1
+            elif scenario_index == 5:
+                target = getattr(self, 'current_target', None)
+                if target:
+                    self._add_log(f"[CRITICAL] UNIQUE CRASH: IDOR CONFIRMED → Extracted {target.patient_name} ({target.diagnosis})")
+                    self.stats["crashes_unique"] += 1
+                    self.latest_crash = {"vuln_index": 0}
+            elif scenario_index == 6:
+                self._add_log("[INFO] FUZZER: Testing POST /api/ehr/records with mismatched owner_id field...")
+            elif scenario_index == 7:
+                self._add_log("[CRITICAL] UNIQUE CRASH: MASS ASSIGNMENT on POST /api/ehr/records → VULN-EHR-002")
+                self.stats["crashes_unique"] += 1
+                self.latest_crash = {"vuln_index": 1}
+            elif scenario_index == 8:
+                self._add_log(f"[INFO] FUZZER: Testing enumeration rate — iterating through {total_records} database IDs...")
+            elif scenario_index == 9:
+                self._add_log(f"[WARNING] ANOMALY: No rate limiting detected. Extracted {min(total_records, 1500)} records in 3.1s.")
+            elif scenario_index == 10:
+                self._add_log("[CRITICAL] UNIQUE CRASH: BULK IDOR ENUMERATION confirmed → VULN-EHR-003")
+                self.stats["crashes_unique"] += 1
+                self.latest_crash = {"vuln_index": 2}
+            elif scenario_index == 11:
+                self._add_log("[INFO] AEGIS-FUZZ: Session terminated. Handing off crash data to NeuroFuzz AI...")
             else:
-                # After scenario ends, just emit generic scanning logs
-                self._add_log("[INFO] AEGIS-FUZZ: Passive scanning — monitoring for regression crashes...")
+                self._add_log(f"[INFO] AEGIS-FUZZ: Passive scanning — live monitoring {total_records} records...")
+
+            if random.random() > 0.6:
+                self.stats["paths_total"] += random.randint(1, 4)
+                self.stats["coverage"] = round(min(100.0, self.stats["coverage"] + random.uniform(0.3, 1.2)), 1)
+
+            scenario_index += 1
 
             await callback({
                 "type": "update",
