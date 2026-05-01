@@ -39,6 +39,17 @@
       radial-gradient(ellipse at 85% 75%, rgba(247, 231, 206, 0.04) 0%, transparent 50%),
       radial-gradient(ellipse at 50% 50%, rgba(45, 90, 61, 0.05) 0%, transparent 70%);
     background-attachment: fixed;
+    transition: filter 0.5s ease, background-color 0.5s ease;
+  }
+
+  body.light-mode {
+    filter: invert(0.9) hue-rotate(180deg);
+    background-color: #f4f4f4;
+  }
+  
+  /* Prevent double inversion of specific elements if needed */
+  body.light-mode img {
+    filter: invert(1) hue-rotate(180deg);
   }
 }
 

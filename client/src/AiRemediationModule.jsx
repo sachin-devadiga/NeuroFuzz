@@ -102,7 +102,7 @@ export default function AiRemediationModule() {
     <div style={{ color: '#fdf3e4', fontFamily: 'Outfit, sans-serif' }}>
       <div style={{ marginBottom: 24 }}>
         <h2 style={{ fontSize: 24, fontWeight: 700, color: C.champagne, margin: 0 }}>
-          AegisAI <span style={{ color: C.forestBright }}>Deep Analysis & Remediation</span>
+          NeuroFuzz AI <span style={{ color: C.forestBright }}>Deep Analysis & Remediation</span>
         </h2>
         <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.35)', marginTop: 4 }}>
           Autonomous security analyst and automated risk handling engine
@@ -177,7 +177,7 @@ export default function AiRemediationModule() {
                   display: 'flex', alignItems: 'center', gap: 8, transition: 'all 0.3s'
                 }}>
                 {remediating ? <RefreshCw size={14} className="animate-spin" /> : done ? <ShieldCheck size={14} /> : <Sparkles size={14} />}
-                {remediating ? 'SOLVING...' : done ? 'MITIGATED' : 'SOLVE WITH AEGIS AI'}
+                {remediating ? 'SOLVING...' : done ? 'MITIGATED' : 'SOLVE WITH NEURO AI'}
               </button>
             </div>
 
@@ -211,7 +211,7 @@ export default function AiRemediationModule() {
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 20 }}>
               <Layers size={14} style={{ color: C.champagne }} />
               <span style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 2, color: 'rgba(255,255,255,0.4)' }}>
-                AegisAI Capabilities
+                NeuroFuzz AI Capabilities
               </span>
             </div>
             
@@ -241,7 +241,7 @@ export default function AiRemediationModule() {
               </div>
               <h4 style={{ fontSize: 14, fontWeight: 800, color: '#fff' }}>Autonomous Security</h4>
               <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)', marginTop: 4, lineHeight: 1.5 }}>
-                AegisAI is ready to handle all future risks. Deploying the suggested roadmap will increase security posture by 82%.
+                NeuroFuzz AI is ready to handle all future risks. Deploying the suggested roadmap will increase security posture by 82%.
               </p>
             </div>
           </Panel>

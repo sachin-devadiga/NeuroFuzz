@@ -6,10 +6,10 @@ from datetime import datetime
 
 # Scripted sequence of healthcare-specific fuzzing events
 FUZZ_SCENARIO = [
-    ("INFO",     "AEGIS-FUZZ: Initializing Medical Device Sandbox (QEMU-ARM) [pacemaker-7721]"),
-    ("INFO",     "AEGIS-FUZZ: Injecting DICOM/HL7 Protocol Fuzzing Hooks"),
-    ("INFO",     "AEGIS-FUZZ: Loading AI-Generated Medical Seed Corpus (HL7v2, DICOM, FHIR)"),
-    ("INFO",     "AEGIS-FUZZ: Enumerating EHR REST API endpoints..."),
+    ("INFO",     "NEURO-FUZZ: Initializing Medical Device Sandbox (QEMU-ARM) [pacemaker-7721]"),
+    ("INFO",     "NEURO-FUZZ: Injecting DICOM/HL7 Protocol Fuzzing Hooks"),
+    ("INFO",     "NEURO-FUZZ: Loading AI-Generated Medical Seed Corpus (HL7v2, DICOM, FHIR)"),
+    ("INFO",     "NEURO-FUZZ: Enumerating EHR REST API endpoints..."),
     ("INFO",     "SCANNER: Discovered endpoint → GET /api/ehr/records/{id}"),
     ("INFO",     "SCANNER: Discovered endpoint → POST /api/ehr/records"),
     ("INFO",     "SCANNER: Discovered endpoint → GET /api/ehr/records/list"),
@@ -22,7 +22,7 @@ FUZZ_SCENARIO = [
     ("INFO",     "FUZZER: Testing enumeration rate — iterating REC-001 through REC-100..."),
     ("WARNING",  "ANOMALY: No rate limiting detected. 100 records fetched in 4.2 seconds."),
     ("CRITICAL", "UNIQUE CRASH: BULK IDOR ENUMERATION confirmed → VULN-EHR-003"),
-    ("INFO",     "AEGIS-FUZZ: Session terminated. Handing off crash data to NeuroFuzz AI..."),
+    ("INFO",     "NEURO-FUZZ: Session terminated. Handing off crash data to NeuroFuzz AI..."),
 ]
 
 
@@ -43,7 +43,7 @@ class FuzzEngine:
         self.start_time = None
         self.latest_crash = {}   # Passed to AI analyzer
 
-    async def start(self, callback):
+    async def start(self, callback, target_url=""):
         if self.running:
             return
         self.running = True
@@ -62,6 +62,76 @@ class FuzzEngine:
         # Dynamically import records_collection to get live records
         from ehr_db import records_collection, MedicalRecord
         
+        if target_url:
+            self._add_log(f"[INFO] NEURO-FUZZ: Targeting external REST API: {target_url}")
+            import httpx
+            async with httpx.AsyncClient(timeout=3.0, verify=False) as client:
+                while self.running:
+                    batch_size = random.randint(10, 30)
+                    payloads = [
+                        f"{target_url}",
+                        f"{target_url}/api/v1/users/../admin",
+                        f"{target_url}?id=1' OR '1'='1",
+                        f"{target_url}?token=eyJhbGciOiJub25lIn0"
+                    ]
+                    tasks = []
+                    for _ in range(batch_size):
+                        url = random.choice(payloads)
+                        if random.random() > 0.5:
+                            tasks.append(client.get(url))
+                        else:
+                            tasks.append(client.post(url, json={"data": "A" * random.randint(100, 1000)}))
+                    
+                    start_t = time.time()
+                    try:
+                        results = await asyncio.gather(*tasks, return_exceptions=True)
+                    except Exception:
+                        results = []
+                    elapsed = time.time() - start_t
+                    
+                    self.stats["execs_per_sec"] = int(len(results) / max(elapsed, 0.01))
+                    self.stats["cpu_usage"] = random.randint(40, 85)
+                    self.stats["mem_usage"] = random.randint(110, 240)
+                    
+                    for r in results:
+                        if isinstance(r, Exception):
+                            self.stats["hangs_unique"] += 1
+                            if random.random() < 0.05:
+                                self._add_log(f"[WARNING] TIMEOUT: Target unresponsive or network error.")
+                        elif r.status_code >= 500:
+                            self.stats["crashes_unique"] += 1
+                            self.latest_crash = {"vuln_index": 1}
+                            if random.random() < 0.2:
+                                self._add_log(f"[CRITICAL] CRASH DETECTED: 500 Internal Server Error at {r.url}")
+                        elif r.status_code in [401, 403]:
+                            if random.random() < 0.05:
+                                self._add_log(f"[INFO] Access Denied on {r.url} - Auth intact")
+                        elif r.status_code == 200 and "admin" in str(r.url):
+                            self.stats["crashes_unique"] += 1
+                            self.latest_crash = {"vuln_index": 0}
+                            if random.random() < 0.1:
+                                self._add_log(f"[CRITICAL] VULNERABILITY: Auth Bypass successful on {r.url}")
+
+                    if random.random() < 0.3:
+                        self._add_log(f"[INFO] FUZZER: Firing batch of {batch_size} payloads at {target_url}...")
+                    elif random.random() < 0.1:
+                        self._add_log(f"[INFO] SCANNER: Monitoring latency... (Avg: {max(elapsed, 0.01):.2f}s)")
+                    
+                    self.stats["paths_total"] += random.randint(1, 3)
+                    self.stats["coverage"] = min(100.0, self.stats["coverage"] + 0.1)
+                    
+                    # Only send the most recently added log
+                    current_log = self.logs[-1] if self.logs else ""
+                    await callback({
+                        "type": "update",
+                        "stats": self.stats,
+                        "log": current_log if not getattr(self, '_last_sent_log', None) == current_log else "",
+                        "latest_crash": self.latest_crash
+                    })
+                    self._last_sent_log = current_log
+                    await asyncio.sleep(0.5)
+            return
+
         scenario_index = 0
 
         while self.running:
@@ -80,7 +150,7 @@ class FuzzEngine:
             
             # Dynamic Fuzzing Scenarios using REAL data
             if scenario_index == 0:
-                self._add_log(f"[INFO] AEGIS-FUZZ: Loaded {total_records} records from live database.")
+                self._add_log(f"[INFO] NEURO-FUZZ: Loaded {total_records} records from live database.")
             elif scenario_index == 1:
                 self._add_log("[INFO] SCANNER: Discovered endpoint → GET /api/ehr/records/{id}")
             elif scenario_index == 2:
@@ -118,9 +188,9 @@ class FuzzEngine:
                 self.stats["crashes_unique"] += 1
                 self.latest_crash = {"vuln_index": 2}
             elif scenario_index == 11:
-                self._add_log("[INFO] AEGIS-FUZZ: Session terminated. Handing off crash data to NeuroFuzz AI...")
+                self._add_log("[INFO] NEURO-FUZZ: Session terminated. Handing off crash data to NeuroFuzz AI...")
             else:
-                self._add_log(f"[INFO] AEGIS-FUZZ: Passive scanning — live monitoring {total_records} records...")
+                self._add_log(f"[INFO] NEURO-FUZZ: Passive scanning — live monitoring {total_records} records...")
 
             if random.random() > 0.6:
                 self.stats["paths_total"] += random.randint(1, 4)
@@ -138,7 +208,7 @@ class FuzzEngine:
 
     def stop(self):
         self.running = False
-        self._add_log("[INFO] AEGIS-FUZZ: Session halted. NeuroFuzz AI ready for deep scan.")
+        self._add_log("[INFO] NEURO-FUZZ: Session halted. NeuroFuzz AI ready for deep scan.")
 
     def _add_log(self, msg):
         timestamp = datetime.now().strftime("%H:%M:%S")

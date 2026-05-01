@@ -102,7 +102,7 @@ export default function ComplianceModule() {
           .finding{border:1px solid #ccc;border-radius:8px;padding:16px;margin:12px 0}
           .fix{background:#f0faf4;padding:12px;border-radius:6px;margin-top:8px}</style></head>
           <body>
-          <h1>AegisFuzz Security Report — ${report.report_id}</h1>
+          <h1>NeuroFuzz Security Report — ${report.report_id}</h1>
           <p><strong>Standard:</strong> ${report.compliance_standard}</p>
           <p><strong>Generated:</strong> ${report.timestamp}</p>
           <p>${report.summary}</p>

@@ -123,7 +123,7 @@ export default function EhrModule() {
     }
     
     setIsFuzzing(true);
-    setFuzzLogs([`[${new Date().toLocaleTimeString()}] [INFO] Connecting to AegisFuzz Core Engine...`]);
+    setFuzzLogs([`[${new Date().toLocaleTimeString()}] [INFO] Connecting to NeuroFuzz Core Engine...`]);
     
     const ws = new WebSocket('ws://localhost:8000/ws');
     wsRef.current = ws;
@@ -222,7 +222,7 @@ export default function EhrModule() {
                     </span>
                   </div>
                   <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.6)', marginBottom: 16 }}>
-                    Upload patient records in any format (Excel, CSV, PDF, or Word). AegisAI will automatically parse the unstructured data, extract PHI, and populate the live in-memory EHR Database for fuzz testing.
+                    Upload patient records in any format (Excel, CSV, PDF, or Word). NeuroFuzz AI will automatically parse the unstructured data, extract PHI, and populate the live in-memory EHR Database for fuzz testing.
                   </p>
                   
                   <div style={{ 

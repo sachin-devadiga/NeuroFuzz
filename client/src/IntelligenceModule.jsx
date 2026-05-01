@@ -63,7 +63,7 @@ export default function IntelligenceModule() {
     <div style={{ color: "#fdf3e4", fontFamily: "Outfit, sans-serif" }}>
       <div style={{ marginBottom: 24 }}>
         <h2 style={{ fontSize: 24, fontWeight: 700, color: C.champagne, margin: 0 }}>
-          AegisIntel <span style={{ color: C.forestBright }}>Advanced Intelligence</span>
+          NeuroIntel <span style={{ color: C.forestBright }}>Advanced Intelligence</span>
         </h2>
         <p style={{ fontSize: 13, color: "rgba(255,255,255,0.35)", marginTop: 4 }}>
           Compliance mapping, ROI analysis, legacy risk scoring, auto-patches, and regulatory evidence packaging
@@ -211,7 +211,7 @@ function ROICalculator() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 16 }}>
           {[
             { label: "Total Breach Exposure", value: "₹48.2Cr", color: "#e74c3c" },
-            { label: "AegisFuzz Annual Cost", value: "₹12L",    color: C.forestBright },
+            { label: "NeuroFuzz Annual Cost", value: "₹12L",    color: C.forestBright },
             { label: "Total Fix Time",         value: `${s.total_fix_hours}h`, color: C.champagne },
             { label: "Blended ROI",            value: `${s.blended_roi_percent.toLocaleString()}%`, color: C.warning },
           ].map((m, i) => (
@@ -244,7 +244,7 @@ function ROICalculator() {
               {[
                 { label: "Breach Cost", value: v.breach_cost_label, color: "#e74c3c" },
                 { label: "Fix Time",    value: `${v.time_to_fix_hours}h`, color: C.champagne },
-                { label: "Aegis Cost",  value: "₹12L/yr", color: C.forestBright },
+                { label: "Neuro Cost",  value: "₹12L/yr", color: C.forestBright },
               ].map((m, j) => (
                 <div key={j} style={{ padding: "10px", borderRadius: 8, background: "rgba(0,0,0,0.3)", textAlign: "center" }}>
                   <p style={{ fontSize: 9, color: "rgba(255,255,255,0.3)", textTransform: "uppercase", marginBottom: 4 }}>{m.label}</p>
@@ -453,7 +453,7 @@ function FalsePositiveEngine() {
             </div>
             <div style={{ padding: "12px 16px", borderRadius: 10, background: "rgba(61,122,83,0.08)", border: "1px solid rgba(61,122,83,0.2)", marginBottom: 16 }}>
               <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
-                <span style={{ fontSize: 12, color: "rgba(255,255,255,0.5)" }}>AegisFuzz FP Rate</span>
+                <span style={{ fontSize: 12, color: "rgba(255,255,255,0.5)" }}>NeuroFuzz FP Rate</span>
                 <span style={{ fontSize: 14, fontWeight: 800, color: C.forestBright }}>{stats.aegis_fp_rate}</span>
               </div>
               <div style={{ display: "flex", justifyContent: "space-between" }}>
@@ -755,7 +755,7 @@ function PayloadLibrary() {
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 14 }}>
         {[
           { label: "Total Medical Payloads", value: data.total_payloads, color: C.champagne, pulse: true },
-          { label: "Unique to AegisFuzz",    value: data.unique_to_aegis, color: C.forestBright, pulse: true },
+          { label: "Unique to NeuroFuzz",    value: data.unique_to_aegis, color: C.forestBright, pulse: true },
           { label: "Learned This Month",     value: data.learned_this_month, color: C.warning, pulse: true },
         ].map((m, i) => (
           <Panel key={i} style={{ padding: 20, textAlign: "center" }}>
@@ -794,9 +794,9 @@ function PayloadLibrary() {
         <SectionTitle icon={Shield} text="vs Generic Fuzzers" />
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 12 }}>
           {Object.entries(data.vs_generic_fuzzers).map(([name, v], i) => (
-            <div key={i} style={{ padding: "14px", borderRadius: 10, background: "rgba(0,0,0,0.25)", textAlign: "center", border: name === "AegisFuzz" ? `1px solid ${C.champagneDim}40` : "1px solid rgba(255,255,255,0.05)" }}>
-              <p style={{ fontSize: 12, fontWeight: 700, color: name === "AegisFuzz" ? C.champagne : "rgba(255,255,255,0.5)", marginBottom: 8 }}>{name}</p>
-              <p style={{ fontSize: 20, fontWeight: 900, color: name === "AegisFuzz" ? C.forestBright : "rgba(255,255,255,0.3)" }}>{v.healthcare_specific.toLocaleString()}</p>
+            <div key={i} style={{ padding: "14px", borderRadius: 10, background: "rgba(0,0,0,0.25)", textAlign: "center", border: name === "NeuroFuzz" ? `1px solid ${C.champagneDim}40` : "1px solid rgba(255,255,255,0.05)" }}>
+              <p style={{ fontSize: 12, fontWeight: 700, color: name === "NeuroFuzz" ? C.champagne : "rgba(255,255,255,0.5)", marginBottom: 8 }}>{name}</p>
+              <p style={{ fontSize: 20, fontWeight: 900, color: name === "NeuroFuzz" ? C.forestBright : "rgba(255,255,255,0.3)" }}>{v.healthcare_specific.toLocaleString()}</p>
               <p style={{ fontSize: 9, color: "rgba(255,255,255,0.3)", textTransform: "uppercase", marginTop: 4 }}>Healthcare Payloads</p>
             </div>
           ))}
@@ -827,7 +827,7 @@ function ZeroConfigDetection() {
       <Panel style={{ padding: 20 }}>
         <SectionTitle icon={Radar} text="Zero-Config Hospital Profile Detection" />
         <p style={{ fontSize: 13, color: "rgba(255,255,255,0.4)", marginBottom: 16 }}>
-          Point AegisFuzz at any healthcare API or binary. It auto-detects EHR system, device manufacturer, and regulatory jurisdiction — no configuration needed.
+          Point NeuroFuzz at any healthcare API or binary. It auto-detects EHR system, device manufacturer, and regulatory jurisdiction — no configuration needed.
         </p>
         <div style={{ display: "flex", gap: 10 }}>
           <input value={url} onChange={e => setUrl(e.target.value)}

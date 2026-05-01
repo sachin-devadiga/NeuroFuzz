@@ -6,7 +6,7 @@ from fuzz_engine import engine
 from ai_analyzer import analyzer
 from ehr_db import get_record, create_record, list_records, MedicalRecord
 
-app = FastAPI(title="AegisFuzz AI — Healthcare Security Platform")
+app = FastAPI(title="NeuroFuzz AI — Healthcare Security Platform")
 
 app.add_middleware(
     CORSMiddleware,
@@ -63,7 +63,7 @@ HL7_TEMPLATES = [
         "label": "ADT A01 – Patient Admission",
         "msg_type": "ADT^A01",
         "fields": [
-            {"seg": "MSH", "field": "MSH-3",  "tag": "Sending Application", "value": "AEGIS_EHR"},
+            {"seg": "MSH", "field": "MSH-3",  "tag": "Sending Application", "value": "NEURO_EHR"},
             {"seg": "MSH", "field": "MSH-9",  "tag": "Message Type",        "value": "ADT^A01"},
             {"seg": "PID", "field": "PID-3",  "tag": "Patient ID",          "value": ""},
             {"seg": "PID", "field": "PID-5",  "tag": "Patient Name",        "value": ""},
@@ -472,10 +472,10 @@ async def get_report_timeline():
 async def generate_full_report():
     """Generates a comprehensive enterprise compliance report."""
     return {
-        "report_id": f"AEGIS-REP-{_rnd.randint(1000, 9999)}",
+        "report_id": f"NEURO-REP-{_rnd.randint(1000, 9999)}",
         "timestamp": _dt.now().strftime("%Y-%m-%d %H:%M:%S"),
         "compliance_standard": "HIPAA / FDA Cybersecurity",
-        "summary": "Security assessment of Aegis Healthcare Infrastructure reveals multiple critical vulnerabilities in firmware and EHR API layers.",
+        "summary": "Security assessment of Neuro Healthcare Infrastructure reveals multiple critical vulnerabilities in firmware and EHR API layers.",
         "findings": [
             {
                 "title": "Unauthenticated Patient Data Access (IDOR)",
@@ -510,9 +510,9 @@ async def get_deep_analysis(finding_id: str = "all"):
     return {
         "analysis_id": f"AI-ANL-{_rnd.randint(1000, 9999)}",
         "timestamp": _dt.now().strftime("%H:%M:%S"),
-        "commentary": "Based on the patterns identified in the Pacemaker BLE stack and the EHR IDOR findings, AegisAI detects a systematic failure in input boundary validation across the healthcare infrastructure. The correlation between the firmware strcpy crash and the API mass assignment suggests a shared architectural weakness in how external data is trust-verified.",
+        "commentary": "Based on the patterns identified in the Pacemaker BLE stack and the EHR IDOR findings, NeuroFuzz AI detects a systematic failure in input boundary validation across the healthcare infrastructure. The correlation between the firmware strcpy crash and the API mass assignment suggests a shared architectural weakness in how external data is trust-verified.",
         "future_roadmap": [
-            {"phase": "Immediate", "action": "Deploy AegisAI Web Application Firewall (WAF) to intercept HL7/DICOM SQLi patterns."},
+            {"phase": "Immediate", "action": "Deploy NeuroFuzz AI Web Application Firewall (WAF) to intercept HL7/DICOM SQLi patterns."},
             {"phase": "Short-term", "action": "Transition all firmware string operations to C11 bounds-checked functions."},
             {"phase": "Long-term", "action": "Implement a Zero-Trust architecture for all inter-device medical communication."}
         ],
@@ -618,7 +618,8 @@ async def websocket_endpoint(websocket: WebSocket):
             cmd = json.loads(msg)
 
             if cmd["action"] == "start":
-                asyncio.create_task(engine.start(stream_callback))
+                target_url = cmd.get("targetUrl", "")
+                asyncio.create_task(engine.start(stream_callback, target_url=target_url))
             elif cmd["action"] == "stop":
                 engine.stop()
 
@@ -628,9 +629,6 @@ async def websocket_endpoint(websocket: WebSocket):
         print(f"WS Error: {e}")
 
 
-if __name__ == "__main__":
-    import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -965,7 +963,7 @@ async def get_regulatory_package(standard: str = "hipaa"):
             "standard": "HIPAA Annual Security Assessment",
             "regulation": "45 CFR Part 164 — Security Rule",
             "sections": [
-                {"ref": "§164.308(a)(1)", "title": "Risk Analysis",          "status": "COMPLETED", "evidence": "AegisFuzz scan AEGIS-REP-7721 — 5 vulnerabilities identified"},
+                {"ref": "§164.308(a)(1)", "title": "Risk Analysis",          "status": "COMPLETED", "evidence": "NeuroFuzz scan NEURO-REP-7721 — 5 vulnerabilities identified"},
                 {"ref": "§164.308(a)(8)", "title": "Evaluation",             "status": "COMPLETED", "evidence": "Automated fuzz testing performed 2026-05-01"},
                 {"ref": "§164.312(a)(1)", "title": "Access Control",         "status": "FAILED",    "evidence": "IDOR vulnerability on /api/ehr/records — remediation required"},
                 {"ref": "§164.312(b)",    "title": "Audit Controls",         "status": "COMPLETED", "evidence": "All API calls logged with timestamp and user_id"},
@@ -1077,9 +1075,9 @@ async def get_payload_library():
         "vs_generic_fuzzers": {
             "AFL++": {"total": 0, "healthcare_specific": 0},
             "Boofuzz": {"total": 200, "healthcare_specific": 12},
-            "AegisFuzz": {"total": base_total, "healthcare_specific": base_total},
+            "NeuroFuzz": {"total": base_total, "healthcare_specific": base_total},
         },
-        "moat_statement": "100% of AegisFuzz payloads are healthcare-domain-specific. Generic fuzzers have near-zero medical protocol coverage.",
+        "moat_statement": "100% of NeuroFuzz payloads are healthcare-domain-specific. Generic fuzzers have near-zero medical protocol coverage.",
     }
 
 

@@ -6,7 +6,7 @@ import {
   Database, Brain, Play, Square, ChevronRight,
   Search, Bell, HeartPulse, FileText, Lock, Code2,
   Microchip, Wifi, Flame, ChevronDown, CheckCircle2, Sparkles,
-  RefreshCw
+  RefreshCw, Sun, Moon
 } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import DicomModule from './DicomModule.jsx';
@@ -95,8 +95,9 @@ export default function App() {
   const [activeModule, setActiveModule] = useState('Dashboard');
   const [aiReport, setAiReport] = useState(null);
   const [allReports, setAllReports] = useState([]);
-  const [selectedReport, setSelectedReport] = useState(null);
   const [latestCrash, setLatestCrash] = useState({});
+  const [targetUrl, setTargetUrl] = useState('');
+  const [theme, setTheme] = useState('dark');
 
   const ws = useRef(null);
   const termRef = useRef(null);
@@ -145,8 +146,18 @@ export default function App() {
   useEffect(() => { termRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [logs]);
 
   const toggleFuzzing = () => {
-    ws.current?.send(JSON.stringify({ action: running ? 'stop' : 'start' }));
+    ws.current?.send(JSON.stringify({ action: running ? 'stop' : 'start', targetUrl }));
     setRunning(!running);
+  };
+
+  const toggleTheme = () => {
+    if (theme === 'dark') {
+      setTheme('light');
+      document.body.classList.add('light-mode');
+    } else {
+      setTheme('dark');
+      document.body.classList.remove('light-mode');
+    }
   };
   const runAIAnalysis = async () => {
     try {
@@ -425,7 +436,7 @@ export default function App() {
             <Shield size={17} style={{ color: '#0b0f0c' }} />
           </div>
           <h1 className="font-bold tracking-tight text-lg" style={{ color: C.champagne }}>
-            AEGIS<span style={{ color: C.forestBright }}>FUZZ</span>
+            NEURO<span style={{ color: C.forestBright }}>FUZZ</span>
           </h1>
         </div>
 
@@ -435,7 +446,7 @@ export default function App() {
             { icon: HeartPulse,     label: 'EHR API Defense',    id: 'EHR' },
             { icon: Brain,          label: 'NeuroFuzz AI',        id: 'AI' },
             { icon: Sparkles,       label: 'AI Remediation',      id: 'Remediation' },
-            { icon: Zap,            label: 'AegisIntel',          id: 'Intelligence' }
+            { icon: Zap,            label: 'NeuroIntel',          id: 'Intelligence' }
           ].map(({ icon, label, id }) => (
             <SidebarItem key={id} icon={icon} label={label}
               active={activeModule === id}
@@ -443,18 +454,7 @@ export default function App() {
           ))}
         </nav>
 
-        <div className="p-4 border-t" style={{ borderColor: 'rgba(247,231,206,0.06)' }}>
-          <div className="flex items-center gap-3 p-3 rounded-lg" style={{ background: 'rgba(247,231,206,0.04)' }}>
-            <div className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold"
-              style={{ background: `linear-gradient(135deg, ${C.forest}, ${C.champagneDim})`, color: '#0b0f0c' }}>
-              AD
-            </div>
-            <div>
-              <p className="text-sm font-semibold" style={{ color: C.champagne }}>Admin User</p>
-              <p className="text-[10px] text-white/30">Security Analyst</p>
-            </div>
-          </div>
-        </div>
+
       </aside>
 
       {/* Main */}
@@ -462,9 +462,10 @@ export default function App() {
         {/* Header */}
         <header className="h-14 flex items-center justify-between px-7 border-b" style={{ borderColor: 'rgba(247,231,206,0.06)', background: 'rgba(14,22,16,0.7)', backdropFilter: 'blur(12px)' }}>
           <div className="relative w-80">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/20" />
-            <input type="text" placeholder="Search patients, vulnerabilities, endpoints..."
-              className="w-full bg-white/5 border border-white/8 rounded-full py-1.5 pl-9 pr-4 text-sm text-white/70 focus:outline-none"
+            <Wifi size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/20" />
+            <input type="text" placeholder="Target REST API URL (e.g. http://api.example.com)"
+              value={targetUrl} onChange={(e) => setTargetUrl(e.target.value)}
+              className="w-full bg-white/5 border border-white/8 rounded-full py-1.5 pl-9 pr-4 text-sm text-white/70 focus:outline-none focus:border-[rgba(247,231,206,0.3)] transition-all"
               style={{ borderColor: 'rgba(247,231,206,0.1)' }} />
           </div>
           <div className="flex items-center gap-5">
@@ -479,6 +480,9 @@ export default function App() {
             <button className="relative text-white/30 hover:text-white/60 transition-colors">
               <Bell size={18} />
               {stats.crashes_unique > 0 && <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full" style={{ background: C.danger }} />}
+            </button>
+            <button onClick={toggleTheme} className="text-white/30 hover:text-white/60 transition-colors">
+              {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
             </button>
             <button onClick={toggleFuzzing} className="flex items-center gap-2 px-5 py-2 rounded-full text-sm font-bold transition-all"
               style={running

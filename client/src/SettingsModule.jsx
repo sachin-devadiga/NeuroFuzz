@@ -77,7 +77,7 @@ export default function SettingsModule() {
             Platform <span style={{ color: C.forestBright }}>Configuration</span>
           </h2>
           <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.35)', marginTop: 4 }}>
-            Control AegisFuzz engine parameters, neural models, and security posture
+            Control NeuroFuzz engine parameters, neural models, and security posture
           </p>
         </div>
         <button onClick={handleSave} disabled={saving}
@@ -208,7 +208,7 @@ export default function SettingsModule() {
             <div style={{ display: 'grid', gap: 12 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Kernel Version</span>
-                <span style={{ fontSize: 12, fontWeight: 700, color: C.champagneDim }}>6.2.0-AEGIS-PRO</span>
+                <span style={{ fontSize: 12, fontWeight: 700, color: C.champagneDim }}>6.2.0-NEURO-PRO</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Neural Hub Latency</span>
