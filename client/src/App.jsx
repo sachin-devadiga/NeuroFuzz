@@ -446,7 +446,9 @@ export default function App() {
             { icon: HeartPulse,     label: 'EHR API Defense',    id: 'EHR' },
             { icon: Brain,          label: 'NeuroFuzz AI',        id: 'AI' },
             { icon: Sparkles,       label: 'AI Remediation',      id: 'Remediation' },
-            { icon: Zap,            label: 'NeuroIntel',          id: 'Intelligence' }
+            { icon: Zap,            label: 'NeuroIntel',          id: 'Intelligence' },
+            { icon: FileText,       label: 'Compliance Audit',    id: 'Compliance' },
+            { icon: Settings,       label: 'Engine Settings',     id: 'Settings' }
           ].map(({ icon, label, id }) => (
             <SidebarItem key={id} icon={icon} label={label}
               active={activeModule === id}
@@ -502,7 +504,9 @@ export default function App() {
               {activeModule === 'AI' && <NeuroFuzzModule />}
               {activeModule === 'Remediation' && <AiRemediationModule />}
               {activeModule === 'Intelligence' && <IntelligenceModule />}
-              {!['Dashboard','EHR','AI','Remediation','Intelligence'].includes(activeModule) && (
+              {activeModule === 'Compliance' && <ComplianceModule />}
+              {activeModule === 'Settings' && <SettingsModule />}
+              {!['Dashboard','EHR','AI','Remediation','Intelligence','Compliance','Settings'].includes(activeModule) && (
                 <div className="h-80 flex flex-col items-center justify-center text-center">
                   <Shield size={40} className="mb-4" style={{ color: 'rgba(247,231,206,0.15)' }} />
                   <h3 className="text-lg font-bold mb-2" style={{ color: C.champagne }}>{activeModule} Module</h3>
