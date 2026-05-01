@@ -92,7 +92,7 @@ export default function ComplianceModule() {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `${report.report_id || 'aegis-report'}.json`;
+        a.download = `${report.report_id || 'neuro-report'}.json`;
         a.click();
         URL.revokeObjectURL(url);
       } else if (type === 'pdf') {
